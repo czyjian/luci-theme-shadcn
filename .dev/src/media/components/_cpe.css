@@ -399,7 +399,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply text-muted-foreground ml-2 text-[0.890625rem] font-normal tabular-nums;
   }
   .cpe-manage {
-    @apply text-primary shrink-0 text-[0.890625rem] no-underline hover:underline;
+    @apply text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg no-underline transition-colors;
   }
   .cpe-interface-icon {
     @apply bg-muted text-muted-foreground inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl;

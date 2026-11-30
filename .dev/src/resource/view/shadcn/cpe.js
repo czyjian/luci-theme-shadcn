@@ -280,7 +280,7 @@ function smsPreview() {
     sending = false,
     visible = false,
     messages = [];
-  var preview = card("短信预览", [], "cpe-sms");
+  var preview = card("快捷短信", [], "cpe-sms");
   var unreadBadge = E("span", {
     class: "cpe-sms-unread",
     "aria-live": "polite",
@@ -706,6 +706,7 @@ function icon(name) {
     phone: ["M7 2h10v20H7zM11 18h2"],
     sms: ["M21 11.5a8.5 8.5 0 0 1-8.5 8.5H3l2.5-5A8.5 8.5 0 1 1 21 11.5Z"],
     network: ["M12 2v20M2 12h20M5 5c5 4 9 4 14 0M5 19c5-4 9-4 14 0"],
+    external: ["M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
   };
   var ns = "http://www.w3.org/2000/svg",
     svg = document.createElementNS(ns, "svg");
@@ -1535,8 +1536,13 @@ return view.extend({
         .appendChild(
           E(
             "a",
-            { href: L.url("admin", "network", "dhcp"), class: "cpe-manage" },
-            "管理 ↗",
+            {
+              href: L.url("admin", "network", "dhcp"),
+              class: "cpe-manage",
+              title: "管理已连接设备",
+              "aria-label": "管理已连接设备",
+            },
+            icon("external"),
           ),
         );
       interfaces.querySelector(".cpe-card-heading").appendChild(
@@ -1545,8 +1551,10 @@ return view.extend({
           {
             href: L.url("admin", "network", "network"),
             class: "cpe-manage",
+            title: "管理网络接口",
+            "aria-label": "管理网络接口",
           },
-          "管理 ↗",
+          icon("external"),
         ),
       );
       live.replaceChildren(
