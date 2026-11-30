@@ -160,3 +160,8 @@
     @apply min-w-55 flex-1;
   }
 }
+
+/* QModem vendor/maintainer strip follows the theme in dark mode. */
+html[data-darkmode="true"] .copyright-section {
+  @apply bg-panel-bg! border-border! text-muted-foreground!;
+}
