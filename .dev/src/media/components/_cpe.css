@@ -20,13 +20,13 @@
     @apply flex items-center gap-3 text-[0.890625rem] max-md:w-full max-md:justify-between;
   }
   .cpe-card {
-    @apply border-border bg-panel-bg mb-4 min-w-0 rounded-2xl border p-6 shadow-sm;
+    @apply border-border bg-panel-bg mb-4 min-w-0 rounded-xl border p-5 shadow-xs;
   }
   .cpe-card h3 {
     @apply m-0 text-sm font-semibold tracking-tight;
   }
   .cpe-hero {
-    @apply flex flex-wrap items-center gap-5 px-6 py-5;
+    @apply flex flex-wrap items-center gap-4 px-5 py-4;
   }
   .cpe-hero h3 {
     @apply mb-1 text-xl tracking-tight;
@@ -156,7 +156,7 @@
     @apply mb-4 grid grid-cols-4 gap-4 max-md:grid-cols-2;
   }
   .cpe-summary > div {
-    @apply border-border bg-panel-bg rounded-2xl border p-6 shadow-sm;
+    @apply border-border bg-panel-bg hover:border-primary/30 rounded-xl border p-5 shadow-xs transition-colors;
   }
   .cpe-bottom-grid {
     @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(19rem,1fr)] gap-4 max-lg:grid-cols-1;

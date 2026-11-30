@@ -1551,8 +1551,8 @@ return view.extend({
       );
       live.replaceChildren(
         hero,
-        E("div", { class: "cpe-main-grid" }, [speed, signals]),
         stats,
+        E("div", { class: "cpe-main-grid" }, [speed, signals]),
       );
       clientsCard.replaceWith(clients);
       interfacesCard.replaceWith(interfaces);
