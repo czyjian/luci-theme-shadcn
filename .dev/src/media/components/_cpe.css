@@ -199,7 +199,7 @@
   }
   /* Chat card: fixed header, independently scrolling thread, inset composer. */
   .cpe-sms-dialog {
-    @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto h-[min(44rem,85dvh)] max-h-[calc(100dvh-2rem)] w-[min(38rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border p-0 shadow-sm;
+    @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto h-[min(44rem,85dvh)] max-h-[calc(100dvh-2rem)] w-[min(38rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border p-0 shadow-sm outline-none focus:outline-none;
     &[open] {
       @apply flex flex-col;
     }

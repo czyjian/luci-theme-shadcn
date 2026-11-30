@@ -322,6 +322,7 @@ function smsPreview() {
     "dialog",
     {
       class: "cpe-sms-dialog",
+      tabindex: "-1",
       "aria-labelledby": "cpe-sms-dialog-title",
     },
     [
@@ -548,6 +549,7 @@ function smsPreview() {
     replyStatus.textContent = "";
     renderThread(sender, true);
     dialog.showModal();
+    dialog.focus({ preventScroll: true });
     thread.scrollTop = thread.scrollHeight;
     markConversationRead(sender);
   }
