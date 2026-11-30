@@ -521,7 +521,7 @@ body:has(.cpe-dashboard) .content-card {
 
 /* External SVG eyes cannot inherit the button color. */
 [data-darkmode="true"] .cpe-dashboard .cpe-sms .topbar-icon-btn > img {
-  @apply brightness-0 invert;
+  @apply brightness-0 invert opacity-45;
 }
 
 .cpe-dashboard .cpe-footer-copyright {
