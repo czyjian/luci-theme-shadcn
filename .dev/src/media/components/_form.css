@@ -76,7 +76,8 @@
 /* Shared control-sized hover target; never highlight an entire form row. */
 label:has(> input:is([type="checkbox"], [type="radio"])):not(
     .cbi-dropdown label,
-    .cbi-checkbox label
+    .cbi-checkbox label,
+    .plugin-toggle-switch
   ),
 .cbi-checkbox:has(input[type="checkbox"]),
 .band-container:has(> input[type="checkbox"]),
@@ -111,7 +112,8 @@ label:has(> input:is([type="checkbox"], [type="radio"])):not(
 /* Phone tap feedback ends automatically when the press is released. */
 label:has(> input:is([type="checkbox"], [type="radio"])):not(
     .cbi-dropdown label,
-    .cbi-checkbox label
+    .cbi-checkbox label,
+    .plugin-toggle-switch
   ),
 .cbi-checkbox:has(input[type="checkbox"]),
 .qmodem-choice:has(> input:is([type="checkbox"], [type="radio"])) {

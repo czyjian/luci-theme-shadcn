@@ -63,7 +63,7 @@ test("production assets stay within raw-transfer budgets", () => {
   const logo = bytes("shadcn/images/logo.svg");
 
   // Includes the scoped conversation-settings pilot (including control hover, and global controls and advanced radio wrappers, mobile focus feedback, <9.6 KB raw CSS).
-  assert.ok(main <= 141_400, `main.css ${main} B exceeds 141.4 KB`);
+  assert.ok(main <= 141_500, `main.css ${main} B exceeds 141.5 KB`);
   assert.ok(login <= 11_000, `login.css ${login} B exceeds 11 KB`);
   // 17.5K: palette tabs (third-level nodes, redirect-parent folding, legacy
   // recents mapping, parent-aware scoring, per-segment path words) added
@@ -75,8 +75,8 @@ test("production assets stay within raw-transfer budgets", () => {
   assert.ok(sidebar <= 6_500, `sidebar-shadcn.js ${sidebar} B exceeds 6.5 KB`);
   assert.ok(
     // Includes the scoped conversation-settings pilot.
-    main + menu + router + sidebar + font <= 231_400,
-    "admin assets exceed 231,400 B",
+    main + menu + router + sidebar + font <= 231_500,
+    "admin assets exceed 231,500 B",
   );
   assert.ok(login + font + logo <= 60_000, "login assets exceed 60 KB");
 });
