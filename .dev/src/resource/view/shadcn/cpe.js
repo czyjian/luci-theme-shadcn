@@ -879,6 +879,8 @@ return view.extend({
       sms.card,
       interfacesCard,
     ]);
+    var copyrightNode = E("div", { class: "cpe-footer-copyright" });
+    copyrightNode.textContent = "Copyright © " + new Date().getFullYear() + " czyjian <czyjian@gmail.com>. All rights reserved.";
     root.append(
       live,
       lowerGrid,
@@ -888,6 +890,7 @@ return view.extend({
           link("流量统计", "admin/modem/qmodem/traffic"),
           link("短信", "admin/modem/qmodem/sms"),
         ]),
+        copyrightNode,
         updates.render(),
       ]),
       sms.dialog,

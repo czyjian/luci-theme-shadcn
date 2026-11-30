@@ -523,3 +523,7 @@ body:has(.cpe-dashboard) .content-card {
 [data-darkmode="true"] .cpe-dashboard .cpe-sms .topbar-icon-btn > img {
   @apply brightness-0 invert;
 }
+
+.cpe-dashboard .cpe-footer-copyright {
+  @apply text-muted-foreground min-w-0 flex-1 px-2 text-center text-sm leading-relaxed break-words max-md:order-last max-md:basis-full max-md:px-0;
+}
