@@ -95,7 +95,7 @@ button.cmdk-trigger {
 }
 
 .sidebar-nav-parent {
-  @apply text-sidebar-muted flex h-8 w-full cursor-pointer appearance-none items-center justify-start gap-2.5 rounded-md border-0 bg-transparent px-2 text-left font-medium [transition:color_.15s,background-color_.15s,border-color_.15s];
+  @apply text-sidebar-muted flex h-10 min-h-10 w-full cursor-pointer appearance-none items-center justify-start gap-2.5 rounded-md border-0 bg-transparent px-2 text-left font-medium [transition:color_.15s,background-color_.15s,border-color_.15s];
 
   &:hover {
     @apply bg-sidebar-accent text-sidebar-accent-fg;
@@ -131,6 +131,14 @@ button.cmdk-trigger {
     .sidebar-chevron {
       @apply rotate-180;
     }
+  }
+}
+
+/* Selected leaf entries also show the same temporary pointer feedback. */
+.sidebar-nav-item.active > .sidebar-nav-parent {
+  &:hover,
+  &:active {
+    @apply bg-sidebar-accent text-sidebar-accent-fg;
   }
 }
 
