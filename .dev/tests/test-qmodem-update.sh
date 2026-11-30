@@ -38,6 +38,20 @@ grep -q 'qmodem-sipd' "$base/skipped.tsv"
 printf 'luci-app-qmodem-voip\t3.4.0_rc3-r1\n' >>"$base/installed.tsv"
 prepare_plan
 [ "$(wc -l <"$base/plan.tsv")" -eq 2 ]
+# Real release layout contains ./ plus ./package.apk entries.
+tar -czf "$base/$filename" -C "$base/archive" .
+prepare_plan
+[ "$(wc -l <"$base/plan.tsv")" -eq 2 ]
+# Nested files and symbolic links must still be rejected before extraction.
+mkdir "$base/archive/nested"
+printf 'unsafe\n' >"$base/archive/nested/unsafe.apk"
+tar -czf "$base/$filename" -C "$base/archive" .
+if (prepare_plan); then echo 'nested path accepted'; exit 1; fi
+rm "$base/archive/nested/unsafe.apk"; rmdir "$base/archive/nested"
+ln -s /etc/passwd "$base/archive/link.apk"
+tar -czf "$base/$filename" -C "$base/archive" .
+if (prepare_plan); then echo 'symbolic link accepted'; exit 1; fi
+rm "$base/archive/link.apk"
 # Wrong architecture of an installed package must stop before installation.
 printf 'qmodem 3.4.1-r278 aarch64_cortex-a53\n' >"$base/archive/qmodem-3.4.1-r278.apk"
 tar -czf "$base/$filename" -C "$base/archive" qmodem-3.4.1-r278.apk
@@ -48,7 +62,9 @@ installed_packages() { cat "$base/installed.tsv"; }
 apk() { case "$*" in *--simulate*) cat "$base/solver";; *) echo 'unexpected real install' >&2; return 99;; esac; }
 printf '(1/1) Upgrading qmodem (3.4.0_rc3-r278 -> 3.4.1-r278)\n' >"$base/solver"
 preflight
-for line in '(1/1) Installing voipd (1)' '(1/1) Upgrading busybox (1 -> 2)' '(1/1) Purging qmodem (1)' '(1/1) Downgrading qmodem (2 -> 1)'; do
+printf '( 1/14) Upgrading qmodem (3.4.0_rc3-r278 -> 3.4.1-r278)\n' >"$base/solver"
+preflight
+for line in '(1/1) Installing voipd (1)' '(1/1) Upgrading busybox (1 -> 2)' '(1/1) Purging qmodem (1)' '(1/1) Downgrading qmodem (2 -> 1)' '( 1/14) Installing voipd (1)' '( 1/14) Upgrading busybox (1 -> 2)'; do
  printf '%s\n' "$line" >"$base/solver"
  if (preflight); then echo "unsafe solver plan accepted: $line"; exit 1; fi
 done

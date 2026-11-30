@@ -76,13 +76,20 @@ metadata() {
 }
 prepare_plan() {
  file="$base/$filename"
- tar -tzf "$file" >"$base/entries" || fail '发布压缩包无法读取'
- # Release archives contain regular, top-level package files only.
+ tar -tzf "$file" >"$base/raw-entries" || fail '发布压缩包无法读取'
+ # GNU/BusyBox tar -C dir . emits a root directory and ./ prefixes.
+ # Normalize those only; nested paths, traversal and links remain forbidden.
+ : >"$base/entries"
  while IFS= read -r entry; do
+  case "$entry" in .|./) continue;; esac
+  entry=${entry#./}
   printf '%s' "$entry" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9+_.~-]*\.(apk|ipk)$' || fail '发布压缩包包含无效路径'
   case "$entry" in *."$format") :;; *) fail '发布压缩包的安装格式不匹配';; esac
- done <"$base/entries"
- tar -tvzf "$file" | awk 'substr($0,1,1)!="-"{bad=1}END{exit bad}' || fail '发布压缩包包含非普通文件'
+  grep -Fxq "$entry" "$base/entries" && fail '发布压缩包包含重复文件'
+  printf '%s\n' "$entry" >>"$base/entries"
+ done <"$base/raw-entries"
+ [ -s "$base/entries" ] || fail '发布压缩包没有安装包'
+ tar -tvzf "$file" | awk 'substr($0,1,1)=="-"{next} substr($0,1,1)=="d" && ($NF=="./" || $NF=="."){next} {bad=1}END{exit bad}' || fail '发布压缩包包含非普通文件'
  mkdir -p "$base/packages"
  # A verified archive still must pass path/type checks before extraction.
  tar -xzf "$file" -C "$base/packages" || fail '解压发布包失败'
@@ -111,7 +118,10 @@ preflight() {
  else opkg --noaction --no-download install "$@" >"$base/preflight.log" 2>&1; fi
  result=$?
  # Reject *all* new installations, removals, downgrades and unrelated upgrades.
- awk '/^\([0-9]+\/[0-9]+\) / {if($2!="Upgrading"&&$2!="Reinstalling")print $3;else print "upgrade:"$3}
+ awk '/^\([[:space:]]*[0-9]+\/[[:space:]]*[0-9]+\) / {
+        sub(/^\([[:space:]]*[0-9]+\/[[:space:]]*[0-9]+\)[[:space:]]+/, "")
+        if($1!="Upgrading"&&$1!="Reinstalling")print $2;else print "upgrade:"$2
+      }
       /^(Installing|Removing|Downgrading) / {print $2}
       /^Upgrading / {print "upgrade:"$2}' "$base/preflight.log" >"$base/actions"
  blocked=''
