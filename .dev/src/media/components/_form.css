@@ -4,7 +4,7 @@
 }
 
 .cbi-value {
-  @apply flex flex-row flex-wrap gap-4 py-1.5 max-md:flex-col max-md:gap-1.5 max-md:py-1;
+  @apply flex flex-row flex-wrap gap-4 py-2 max-md:flex-col max-md:gap-2;
 
   &.hidden {
     @apply hidden;
@@ -15,7 +15,7 @@
   }
 
   > .cbi-value-title {
-    @apply text-foreground pt-1 text-right text-sm font-medium max-md:text-left md:flex-[0_0_10rem];
+    @apply text-foreground pt-2 text-left text-sm font-medium max-md:text-left md:flex-[0_0_10rem];
   }
 
   > .cbi-value-field {
@@ -71,4 +71,65 @@
       @apply inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded px-2 py-0 text-sm font-medium shadow-none active:scale-95;
     }
   }
+}
+
+/* Shared control-sized hover target; never highlight an entire form row. */
+label:has(> input:is([type="checkbox"], [type="radio"])):not(
+    .cbi-dropdown label,
+    .cbi-checkbox label
+  ),
+.cbi-checkbox:has(input[type="checkbox"]),
+.band-container:has(> input[type="checkbox"]),
+.qmodem-choice:has(> input:is([type="checkbox"], [type="radio"])) {
+  @apply inline-flex w-fit max-w-full items-center rounded-xl !px-3 !py-2;
+  &:not(:has(input:disabled)) {
+    @apply hover:bg-secondary;
+  }
+}
+
+.table
+  .tr:not(.cbi-section-table-row):has(.cbi-input-text, select, .cbi-dropdown) {
+  @apply hover:bg-transparent;
+}
+
+/* LuCI flags with no caption must not inherit a text-sized hover pill. */
+.cbi-checkbox:has(> label:empty) {
+  @apply relative !p-0;
+
+  &::before {
+    @apply pointer-events-none absolute -inset-2 rounded-xl content-[''];
+  }
+
+  &:not(:has(input:disabled)):hover::before {
+    @apply bg-secondary;
+  }
+
+  > input[type="checkbox"] {
+    @apply z-10 !mr-0;
+  }
+}
+/* Phone tap feedback ends automatically when the press is released. */
+label:has(> input:is([type="checkbox"], [type="radio"])):not(
+    .cbi-dropdown label,
+    .cbi-checkbox label
+  ),
+.cbi-checkbox:has(input[type="checkbox"]),
+.qmodem-choice:has(> input:is([type="checkbox"], [type="radio"])) {
+  &:not(:has(input:disabled)):active {
+    @apply max-md:bg-secondary;
+  }
+}
+.cbi-checkbox:has(> label:empty):not(:has(input:disabled)):active::before {
+  @apply max-md:bg-secondary;
+}
+input:is(
+    [type="text"],
+    [type="password"],
+    [type="number"],
+    [type="email"]
+  ):enabled:active,
+textarea:enabled:active,
+select:enabled:active,
+.cbi-dropdown:not(.disabled):active {
+  @apply max-md:bg-secondary;
 }

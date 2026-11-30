@@ -6,7 +6,7 @@
   }
 
   &:not(.btn):not(.cbi-button) {
-    @apply border-input bg-background max-w-full min-w-52.5 rounded-lg border md:max-w-100;
+    @apply border-input bg-background hover:bg-secondary min-h-10 max-w-full min-w-52.5 rounded-lg border md:max-w-100;
 
     > ul > li[placeholder] {
       @apply hidden;

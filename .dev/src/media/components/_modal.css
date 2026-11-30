@@ -6,10 +6,10 @@
   }
 
   > .modal {
-    @apply border-border bg-panel-bg flex w-full max-w-3xl flex-col gap-4 rounded-xl border p-6 break-words whitespace-normal shadow-2xl;
+    @apply border-border bg-panel-bg flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col gap-4 overflow-y-auto rounded-xl border p-6 break-words whitespace-normal shadow-2xl max-md:p-4;
 
     h4 {
-      @apply mb-0 text-center;
+      @apply mb-0 shrink-0 text-center;
       em {
         @apply text-primary font-semibold;
       }
@@ -45,7 +45,7 @@
     .button-row,
     div.left,
     div.right {
-      @apply border-border flex shrink-0 gap-3 border-t p-4;
+      @apply border-border bg-panel-bg sticky bottom-0 z-10 flex shrink-0 gap-3 border-t px-0 pt-4 pb-0;
     }
 
     div.left {
@@ -111,5 +111,93 @@
         }
       }
     }
+  }
+}
+
+/* Conversation settings preview: native cards with a clear field hierarchy. */
+#modal_overlay > .modal.qmodem-conversation-settings-modal {
+  @apply max-h-[calc(100dvh-2rem)] gap-4 max-md:p-4;
+
+  > h4 {
+    @apply shrink-0;
+  }
+
+  > .qmodem-conversation-settings-body {
+    @apply grid min-h-0 grid-cols-2 items-start gap-4 overflow-y-auto px-1 max-md:grid-cols-1;
+  }
+
+  .qmodem-settings-card {
+    @apply border-border bg-panel-bg m-0 min-w-0 rounded-lg border p-4;
+  }
+
+  .qmodem-settings-heading {
+    @apply border-border mb-1 border-b pb-3;
+    h5 {
+      @apply m-0 text-sm font-semibold;
+    }
+  }
+
+  .table {
+    @apply m-0 block border-0 shadow-none;
+    tbody {
+      @apply block;
+    }
+    .tr {
+      @apply grid grid-cols-1 gap-2 border-0 px-0 py-3 hover:bg-transparent;
+    }
+    .td,
+    .td[width="33%"] {
+      @apply block w-auto min-w-0 border-0 p-0 before:hidden;
+    }
+    .td:first-child {
+      @apply text-left font-medium;
+    }
+    .td:last-child {
+      @apply space-y-2;
+    }
+  }
+
+  .cbi-value-field {
+    @apply !flex-col !items-start;
+    > .cbi-value-description {
+      @apply w-full !flex-none;
+    }
+    > label {
+      @apply min-w-0 !shrink;
+    }
+  }
+
+  select,
+  input[type="number"] {
+    @apply !w-full max-w-full !min-w-0;
+  }
+
+  .qmodem-settings-storage {
+    @apply col-span-2 max-md:col-span-1;
+    tbody {
+      @apply grid grid-cols-3 gap-x-4 max-md:grid-cols-1;
+    }
+    .qmodem-settings-storage-action {
+      @apply border-border col-span-3 border-t pb-0 max-md:col-span-1;
+      .td:first-child {
+        @apply hidden;
+      }
+      .td:last-child {
+        @apply flex justify-end;
+      }
+    }
+  }
+
+  label:has(> input[type="checkbox"]) {
+    @apply hover:bg-secondary w-fit max-w-full rounded-xl !px-3 !py-2;
+  }
+
+  select,
+  input[type="number"],
+  input[type="text"] {
+    @apply hover:bg-secondary min-h-10 py-2;
+  }
+  > .right {
+    @apply m-0 px-0 pt-4 pb-0;
   }
 }
