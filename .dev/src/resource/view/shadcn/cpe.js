@@ -291,7 +291,7 @@ function smsPreview() {
   var thread = E("div", { class: "cpe-sms-thread" });
   var replyInput = E("textarea", {
     rows: "2",
-    placeholder: "输入回复内容…（Ctrl+Enter 发送）",
+    placeholder: "输入短信内容…",
     "aria-label": "快速回复内容",
   });
   var replyStatus = E("span", {
@@ -300,12 +300,23 @@ function smsPreview() {
   });
   var replyButton = E(
     "button",
-    { type: "submit", class: "btn cbi-button-action" },
-    "发送",
+    {
+      type: "submit",
+      class: "cpe-sms-send",
+      "aria-label": "发送短信",
+      title: "发送短信（Ctrl+Enter）",
+    },
+    "↑",
   );
   var replyForm = E("form", { class: "cpe-sms-reply" }, [
-    replyInput,
-    E("div", { class: "cpe-sms-reply-actions" }, [replyStatus, replyButton]),
+    E("div", { class: "cpe-sms-composer" }, [
+      replyInput,
+      E("div", { class: "cpe-sms-reply-actions" }, [
+        E("span", { class: "cpe-muted cpe-sms-shortcut" }, "Ctrl+Enter 发送"),
+        replyButton,
+      ]),
+    ]),
+    replyStatus,
   ]);
   var dialog = E(
     "dialog",
@@ -315,17 +326,22 @@ function smsPreview() {
     },
     [
       E("header", {}, [
-        title,
+        E("div", { class: "cpe-sms-dialog-heading" }, [
+          title,
+          E("p", { class: "cpe-muted" }, "短信会话"),
+        ]),
         E(
           "button",
           {
             type: "button",
-            class: "btn",
+            class: "cpe-sms-close",
+            "aria-label": "关闭会话",
+            title: "关闭",
             click: function () {
               dialog.close();
             },
           },
-          "关闭",
+          "×",
         ),
       ]),
       thread,
@@ -444,7 +460,8 @@ function smsPreview() {
     sending = true;
     replyInput.disabled = true;
     replyButton.disabled = true;
-    replyButton.textContent = "发送中…";
+    replyButton.textContent = "…";
+    replyButton.setAttribute("aria-label", "正在发送短信");
     replyStatus.textContent = "正在发送…";
     sendSms(targetModem, targetSender, content, targetSender, "")
       .then(function (result) {
@@ -480,7 +497,8 @@ function smsPreview() {
         sending = false;
         replyInput.disabled = false;
         replyButton.disabled = false;
-        replyButton.textContent = "发送";
+        replyButton.textContent = "↑";
+        replyButton.setAttribute("aria-label", "发送短信");
         if (dialog.open && activeSender === targetSender && !replyInput.value)
           replyInput.focus();
       });
@@ -568,7 +586,11 @@ function smsPreview() {
     var incoming = Array.from(latestBySender.values()).slice(0, 5);
     if (!incoming.length) {
       list.replaceChildren(
-        E("p", { class: "cpe-muted cpe-sms-empty" }, state || "暂无接收到的短信"),
+        E(
+          "p",
+          { class: "cpe-muted cpe-sms-empty" },
+          state || "暂无接收到的短信",
+        ),
       );
       return;
     }
@@ -594,7 +616,19 @@ function smsPreview() {
               openConversation(sender);
             },
           },
-          details,
+          [
+            E(
+              "span",
+              { class: "cpe-conversation-icon", "aria-hidden": "true" },
+              icon("sms"),
+            ),
+            E("div", { class: "cpe-conversation-details" }, details),
+            E(
+              "span",
+              { class: "cpe-conversation-chevron", "aria-hidden": "true" },
+              "›",
+            ),
+          ],
         );
       }),
     );
@@ -670,6 +704,7 @@ function icon(name) {
     clock: ["M12 6v6l4 2"],
     monitor: ["M3 4h18v13H3zM8 21h8m-4-4v4"],
     phone: ["M7 2h10v20H7zM11 18h2"],
+    sms: ["M21 11.5a8.5 8.5 0 0 1-8.5 8.5H3l2.5-5A8.5 8.5 0 1 1 21 11.5Z"],
     network: ["M12 2v20M2 12h20M5 5c5 4 9 4 14 0M5 19c5-4 9-4 14 0"],
   };
   var ns = "http://www.w3.org/2000/svg",
@@ -856,694 +891,695 @@ return view.extend({
     );
     function paint(r, id, loaded) {
       var countText = String(r[6] == null ? "" : r[6]).trim();
-      var connectionCount = /^\d+$/.test(countText)
-        ? Number(countText)
-        : null;
+      var connectionCount = /^\d+$/.test(countText) ? Number(countText) : null;
       var neighborResult = r[7];
       var modemData = r[4] || [null, null, null, null];
       var snapshot = modemData[3];
-        if (
-          snapshot &&
-          snapshot.config &&
-          snapshot.config.enabled &&
-          !snapshot.stale
-        )
-          history = mergeHistory(history, snapshot.live, Date.now() / 1000);
-        r = [
-          r[0],
-          r[1],
-          r[2],
-          r[3],
-          modemData[0],
-          modemData[1],
-          modemData[2],
-          r[5],
-        ];
-        var sys = r[0] || {},
-          dev = r[1] || {},
-          lease = (r[2] || {}).dhcp_leases || [],
-          nets = r[3] || [],
-          b = fields(r[4]),
-          c = fields(r[5]),
-          s = fields(r[6]),
-          t = r[7];
-        var connectedDevices = null;
-        try {
-          if (neighborResult && neighborResult.code === 0) {
-            var lan = nets.find(function (n) {
-              return n.getName().toLowerCase() === "lan";
-            });
-            var lanDevice = lan && lan.getL3Device();
-            var lanName = lanDevice && lanDevice.getName();
-            if (lanName) {
-              var known = {},
-                active = {};
-              lease.forEach(function (x) {
-                if (x.macaddr) known[x.macaddr.toLowerCase()] = x;
-              });
-              JSON.parse(neighborResult.stdout || "[]").forEach(function (x) {
-                if (
-                  x.dev !== lanName ||
-                  !x.lladdr ||
-                  !(x.state || []).some(function (state) {
-                    return (
-                      ["REACHABLE", "DELAY", "PROBE", "PERMANENT"].indexOf(
-                        state,
-                      ) !== -1
-                    );
-                  })
-                )
-                  return;
-                var mac = x.lladdr.toLowerCase(),
-                  record = active[mac];
-                if (!record)
-                  record = active[mac] = {
-                    macaddr: x.lladdr.toUpperCase(),
-                    hostname: (known[mac] || {}).hostname,
-                    ipaddr: x.dst,
-                  };
-                else if (x.dst.indexOf(":") === -1) record.ipaddr = x.dst;
-              });
-              connectedDevices = Object.keys(active).map(function (mac) {
-                return active[mac];
-              });
-            }
-          }
-        } catch (e) {
-          connectedDevices = null;
-        }
-        var section = modems.find(function (m) {
-            return m[".name"] === id;
-          }),
-          iface = section && section.network,
-          counters = dev[iface] && dev[iface].statistics;
-        var candidates = nets.filter(function (n) {
-          return uci.get("network", n.getName(), "modem_config") === id;
-        });
-        if (!candidates.length)
-          candidates = nets.filter(function (n) {
-            var device = n.getL3Device();
-            return device && device.getName() === iface;
+      if (
+        snapshot &&
+        snapshot.config &&
+        snapshot.config.enabled &&
+        !snapshot.stale
+      )
+        history = mergeHistory(history, snapshot.live, Date.now() / 1000);
+      r = [
+        r[0],
+        r[1],
+        r[2],
+        r[3],
+        modemData[0],
+        modemData[1],
+        modemData[2],
+        r[5],
+      ];
+      var sys = r[0] || {},
+        dev = r[1] || {},
+        lease = (r[2] || {}).dhcp_leases || [],
+        nets = r[3] || [],
+        b = fields(r[4]),
+        c = fields(r[5]),
+        s = fields(r[6]),
+        t = r[7];
+      var connectedDevices = null;
+      try {
+        if (neighborResult && neighborResult.code === 0) {
+          var lan = nets.find(function (n) {
+            return n.getName().toLowerCase() === "lan";
           });
-        var monitoredNetwork =
-          candidates.find(function (n) {
-            return n.getName() === id;
-          }) ||
-          candidates.find(function (n) {
-            return uci.get("network", n.getName(), "proto") !== "dhcpv6";
-          }) ||
-          candidates[0];
-        var interfaceName = monitoredNetwork
-          ? monitoredNetwork.getName()
-          : iface;
-        var now = performance.now(),
-          rx = null,
-          tx = null;
-        if (t && t.config && t.config.enabled && t.now && !t.stale) {
-          rx = Number(t.rx_rate) || 0;
-          tx = Number(t.tx_rate) || 0;
-        } else if (counters && previous && now > previous.time) {
-          var dt = (now - previous.time) / 1000;
-          if (
-            counters.rx_bytes >= previous.rx &&
-            counters.tx_bytes >= previous.tx
-          ) {
-            rx = (counters.rx_bytes - previous.rx) / dt;
-            tx = (counters.tx_bytes - previous.tx) / dt;
+          var lanDevice = lan && lan.getL3Device();
+          var lanName = lanDevice && lanDevice.getName();
+          if (lanName) {
+            var known = {},
+              active = {};
+            lease.forEach(function (x) {
+              if (x.macaddr) known[x.macaddr.toLowerCase()] = x;
+            });
+            JSON.parse(neighborResult.stdout || "[]").forEach(function (x) {
+              if (
+                x.dev !== lanName ||
+                !x.lladdr ||
+                !(x.state || []).some(function (state) {
+                  return (
+                    ["REACHABLE", "DELAY", "PROBE", "PERMANENT"].indexOf(
+                      state,
+                    ) !== -1
+                  );
+                })
+              )
+                return;
+              var mac = x.lladdr.toLowerCase(),
+                record = active[mac];
+              if (!record)
+                record = active[mac] = {
+                  macaddr: x.lladdr.toUpperCase(),
+                  hostname: (known[mac] || {}).hostname,
+                  ipaddr: x.dst,
+                };
+              else if (x.dst.indexOf(":") === -1) record.ipaddr = x.dst;
+            });
+            connectedDevices = Object.keys(active).map(function (mac) {
+              return active[mac];
+            });
           }
         }
-        if (counters)
-          previous = {
-            rx: counters.rx_bytes,
-            tx: counters.tx_bytes,
-            time: now,
-          };
-        if (rx != null) {
-          history = mergeHistory(
-            history,
-            [
-              {
-                time:
-                  t && t.now && t.config && t.config.enabled && !t.stale
-                    ? t.now
-                    : Date.now() / 1000,
-                rx: rx,
-                tx: tx,
-              },
-            ],
-            Date.now() / 1000,
-          );
+      } catch (e) {
+        connectedDevices = null;
+      }
+      var section = modems.find(function (m) {
+          return m[".name"] === id;
+        }),
+        iface = section && section.network,
+        counters = dev[iface] && dev[iface].statistics;
+      var candidates = nets.filter(function (n) {
+        return uci.get("network", n.getName(), "modem_config") === id;
+      });
+      if (!candidates.length)
+        candidates = nets.filter(function (n) {
+          var device = n.getL3Device();
+          return device && device.getName() === iface;
+        });
+      var monitoredNetwork =
+        candidates.find(function (n) {
+          return n.getName() === id;
+        }) ||
+        candidates.find(function (n) {
+          return uci.get("network", n.getName(), "proto") !== "dhcpv6";
+        }) ||
+        candidates[0];
+      var interfaceName = monitoredNetwork ? monitoredNetwork.getName() : iface;
+      var now = performance.now(),
+        rx = null,
+        tx = null;
+      if (t && t.config && t.config.enabled && t.now && !t.stale) {
+        rx = Number(t.rx_rate) || 0;
+        tx = Number(t.tx_rate) || 0;
+      } else if (counters && previous && now > previous.time) {
+        var dt = (now - previous.time) / 1000;
+        if (
+          counters.rx_bytes >= previous.rx &&
+          counters.tx_bytes >= previous.tx
+        ) {
+          rx = (counters.rx_bytes - previous.rx) / dt;
+          tx = (counters.tx_bytes - previous.tx) / dt;
         }
-        var connected = b.connect_status === "Yes",
-          mode = c.network_mode || "等待网络信息",
-          name = String(
-            b.name || (section && section.name) || "未发现模组",
-          ).toUpperCase();
-        var hero = E("section", { class: "cpe-card cpe-hero" }, [
-          E("div", { class: "cpe-identity" }, [
-            E("div", { class: "cpe-identity-row" }, [
+      }
+      if (counters)
+        previous = {
+          rx: counters.rx_bytes,
+          tx: counters.tx_bytes,
+          time: now,
+        };
+      if (rx != null) {
+        history = mergeHistory(
+          history,
+          [
+            {
+              time:
+                t && t.now && t.config && t.config.enabled && !t.stale
+                  ? t.now
+                  : Date.now() / 1000,
+              rx: rx,
+              tx: tx,
+            },
+          ],
+          Date.now() / 1000,
+        );
+      }
+      var connected = b.connect_status === "Yes",
+        mode = c.network_mode || "等待网络信息",
+        name = String(
+          b.name || (section && section.name) || "未发现模组",
+        ).toUpperCase();
+      var hero = E("section", { class: "cpe-card cpe-hero" }, [
+        E("div", { class: "cpe-identity" }, [
+          E("div", { class: "cpe-identity-row" }, [
+            E(
+              "div",
+              { class: "cpe-device-icon", "aria-hidden": "true" },
+              icon("antenna"),
+            ),
+            E("div", { class: "cpe-device" }, [
+              E("h3", {}, name),
               E(
-                "div",
-                { class: "cpe-device-icon", "aria-hidden": "true" },
-                icon("antenna"),
+                "span",
+                { class: "cpe-muted" },
+                (data[1] || {}).hostname +
+                  " · " +
+                  ((data[1] || {}).release || {}).distribution +
+                  " · 连接、信号与流量，一目了然。",
               ),
-              E("div", { class: "cpe-device" }, [
-                E("h3", {}, name),
-                E(
-                  "span",
-                  { class: "cpe-muted" },
-                  (data[1] || {}).hostname +
-                    " · " +
-                    ((data[1] || {}).release || {}).distribution +
-                    " · 连接、信号与流量，一目了然。",
-                ),
-              ]),
             ]),
           ]),
+        ]),
+        E(
+          "span",
+          { class: "cpe-status " + (connected ? "is-online" : "") },
+          connected ? "● 蜂窝已连接" : "○ 蜂窝未连接",
+        ),
+        E("div", { class: "cpe-hero-meta" }, [
+          detail("运营商", isp(s.ISP, c.MCC, c.MNC)),
+          detail("网络模式", mode),
+        ]),
+        E("div", { class: "cpe-controls" }, [stamp, select]),
+      ]);
+      var speed = card(
+        "实时流量",
+        [
+          E("div", { class: "cpe-speeds" }, [
+            metric(
+              "↓ 下载",
+              rx == null ? "—" : ((rx * 8) / 1e6).toFixed(2),
+              "Mbps",
+            ),
+            metric(
+              "↑ 上传",
+              tx == null ? "—" : ((tx * 8) / 1e6).toFixed(2),
+              "Mbps",
+            ),
+            metric("监测接口", interfaceName || "—", "最近 60 个采样点"),
+          ]),
+        ],
+        "cpe-traffic",
+      );
+      var ns = "http://www.w3.org/2000/svg",
+        svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 720 170");
+      svg.setAttribute("role", "img");
+      svg.setAttribute(
+        "aria-label",
+        "蜂窝接口实时速率：下载为蓝色实线，上传为橙色虚线",
+      );
+      [30, 75, 120, 165].forEach(function (y) {
+        var l = document.createElementNS(ns, "path");
+        l.setAttribute("d", "M0 " + y + "H720");
+        l.setAttribute("class", "cpe-gridline");
+        svg.appendChild(l);
+      });
+      var max = Math.max.apply(
+        null,
+        history
+          .map(function (p) {
+            return Math.max(p.rx, p.tx);
+          })
+          .concat([125000]),
+      );
+      // Split at missing samples so neither the line nor the fill bridges a gap.
+      var segments = [];
+      history.forEach(function (point, index) {
+        if (!index || point.time - history[index - 1].time > 30)
+          segments.push([]);
+        segments[segments.length - 1].push({
+          x: ((60 - history.length + index) * 720) / 59,
+          rx: 160 - (point.rx / max) * 140,
+          tx: 160 - (point.tx / max) * 140,
+        });
+      });
+
+      function curve(points, key) {
+        var steps = points.slice(1).map(function (point, i) {
+          return point[key] - points[i][key];
+        });
+        // Harmonic-mean tangents keep each curve between its samples.
+        var slopes = points.map(function (_, i) {
+          if (!i) return steps[0];
+          if (i === steps.length) return steps[i - 1];
+          var before = steps[i - 1],
+            after = steps[i];
+          return before * after > 0
+            ? (2 * before * after) / (before + after)
+            : 0;
+        });
+        return points
+          .slice(1)
+          .map(function (point, i) {
+            var start = points[i],
+              dx = (point.x - start.x) / 3;
+            return (
+              "C" +
+              [
+                start.x + dx,
+                start[key] + slopes[i] / 3,
+                point.x - dx,
+                point[key] - slopes[i + 1] / 3,
+                point.x,
+                point[key],
+              ]
+                .map(function (n) {
+                  return n.toFixed(1);
+                })
+                .join(" ")
+            );
+          })
+          .join(" ");
+      }
+
+      ["rx", "tx"].forEach(function (key) {
+        var lines = [],
+          fills = [];
+        segments.forEach(function (points) {
+          var first = points[0],
+            last = points[points.length - 1];
+          var start = first.x.toFixed(1) + " " + first[key].toFixed(1);
+          var path = curve(points, key);
+          lines.push("M" + start + path);
+          if (points.length > 1)
+            fills.push(
+              "M" +
+                first.x.toFixed(1) +
+                " 160L" +
+                start +
+                path +
+                "L" +
+                last.x.toFixed(1) +
+                " 160Z",
+            );
+        });
+        if (key === "rx" && fills.length) {
+          var area = document.createElementNS(ns, "path");
+          area.setAttribute("d", fills.join(" "));
+          area.setAttribute("class", "cpe-chart-area");
+          svg.appendChild(area);
+        }
+        var line = document.createElementNS(ns, "path");
+        line.setAttribute("d", lines.join(" "));
+        line.setAttribute("stroke-linecap", "round");
+        line.setAttribute("stroke-linejoin", "round");
+        line.setAttribute("class", "cpe-line " + key);
+        svg.appendChild(line);
+      });
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("tabindex", "0");
+      svg.setAttribute(
+        "aria-label",
+        "实时速率曲线，悬停或使用左右方向键查看采样时间与速率",
+      );
+      var chart = E("div", { class: "cpe-chart" });
+      var tooltip = E("div", {
+        class: "cpe-chart-tooltip",
+        hidden: true,
+        role: "status",
+      });
+      var guide = document.createElementNS(ns, "path");
+      guide.setAttribute("class", "cpe-chart-guide");
+      guide.style.display = "none";
+      svg.appendChild(guide);
+      var markers = ["rx", "tx"].map(function (key) {
+        var dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("class", "cpe-chart-marker " + key);
+        dot.setAttribute("r", "3");
+        dot.style.display = "none";
+        svg.appendChild(dot);
+        return dot;
+      });
+      function hideTooltip() {
+        chartHover = null;
+        tooltip.hidden = true;
+        guide.style.display = "none";
+        markers.forEach(function (dot) {
+          dot.style.display = "none";
+        });
+      }
+      function showSample(fraction) {
+        if (!history.length) return;
+        var slot = Math.max(0, Math.min(59, fraction * 59)),
+          start = 60 - history.length;
+        if (slot < start - 0.5) {
+          hideTooltip();
+          return;
+        }
+        var index = Math.max(
+            0,
+            Math.min(history.length - 1, Math.round(slot - start)),
+          ),
+          point = history[index];
+        var x = ((start + index) * 720) / 59;
+        chartHover = fraction;
+        guide.setAttribute("d", "M" + x + " 0V170");
+        guide.style.display = "";
+        markers.forEach(function (dot, i) {
+          dot.setAttribute("cx", String(x));
+          dot.setAttribute(
+            "cy",
+            String(160 - (point[i ? "tx" : "rx"] / max) * 140),
+          );
+          dot.style.display = "";
+        });
+        tooltip.replaceChildren(
+          E(
+            "strong",
+            {},
+            new Date(point.time * 1000).toLocaleTimeString("zh-CN", {
+              hour12: false,
+            }),
+          ),
+          E(
+            "div",
+            { class: "cpe-tooltip-rx" },
+            "↓ 下载 " + ((point.rx * 8) / 1e6).toFixed(2) + " Mbps",
+          ),
+          E(
+            "div",
+            { class: "cpe-tooltip-tx" },
+            "↑ 上传 " + ((point.tx * 8) / 1e6).toFixed(2) + " Mbps",
+          ),
+        );
+        tooltip.hidden = false;
+        var width = chart.getBoundingClientRect().width;
+        var plotRect = svg.getBoundingClientRect(),
+          chartRect = chart.getBoundingClientRect();
+        tooltip.style.left =
+          Math.max(
+            0,
+            Math.min(
+              width - tooltip.offsetWidth,
+              plotRect.left -
+                chartRect.left +
+                (x / 720) * plotRect.width -
+                tooltip.offsetWidth / 2,
+            ),
+          ) + "px";
+      }
+      function pointAt(event) {
+        var rect = svg.getBoundingClientRect();
+        if (rect.width) showSample((event.clientX - rect.left) / rect.width);
+      }
+      svg.addEventListener("pointermove", pointAt);
+      svg.addEventListener("pointerdown", pointAt);
+      svg.addEventListener("pointerleave", function (event) {
+        if (svg.isConnected && event.pointerType !== "touch") hideTooltip();
+      });
+      svg.addEventListener("keydown", function (event) {
+        if (!history.length) return;
+        var index =
+          chartHover == null
+            ? history.length - 1
+            : Math.round(chartHover * 59 - (60 - history.length));
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault();
+          index = Math.max(
+            0,
+            Math.min(
+              history.length - 1,
+              index + (event.key === "ArrowLeft" ? -1 : 1),
+            ),
+          );
+          showSample((60 - history.length + index) / 59);
+        } else if (event.key === "Escape") hideTooltip();
+      });
+      svg.addEventListener("blur", function () {
+        if (svg.isConnected) hideTooltip();
+      });
+      chart.append(
+        E("div", { class: "cpe-chart-axis", "aria-hidden": "true" }, [
+          E("span", {}, ((max * 8) / 1e6).toFixed(1)),
+          E("span", {}, ((max * 4) / 1e6).toFixed(1)),
+          E("span", {}, "0"),
+        ]),
+        svg,
+        tooltip,
+      );
+      speed.appendChild(chart);
+      speed.appendChild(
+        E("div", { class: "cpe-time-axis" }, [
           E(
             "span",
-            { class: "cpe-status " + (connected ? "is-online" : "") },
-            connected ? "● 蜂窝已连接" : "○ 蜂窝未连接",
-          ),
-          E("div", { class: "cpe-hero-meta" }, [
-            detail("运营商", isp(s.ISP, c.MCC, c.MNC)),
-            detail("网络模式", mode),
-          ]),
-          E("div", { class: "cpe-controls" }, [stamp, select]),
-        ]);
-        var speed = card(
-          "实时流量",
-          [
-            E("div", { class: "cpe-speeds" }, [
-              metric(
-                "↓ 下载",
-                rx == null ? "—" : ((rx * 8) / 1e6).toFixed(2),
-                "Mbps",
-              ),
-              metric(
-                "↑ 上传",
-                tx == null ? "—" : ((tx * 8) / 1e6).toFixed(2),
-                "Mbps",
-              ),
-              metric("监测接口", interfaceName || "—", "最近 60 个采样点"),
-            ]),
-          ],
-          "cpe-traffic",
-        );
-        var ns = "http://www.w3.org/2000/svg",
-          svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", "0 0 720 170");
-        svg.setAttribute("role", "img");
-        svg.setAttribute(
-          "aria-label",
-          "蜂窝接口实时速率：下载为蓝色实线，上传为橙色虚线",
-        );
-        [30, 75, 120, 165].forEach(function (y) {
-          var l = document.createElementNS(ns, "path");
-          l.setAttribute("d", "M0 " + y + "H720");
-          l.setAttribute("class", "cpe-gridline");
-          svg.appendChild(l);
-        });
-        var max = Math.max.apply(
-          null,
-          history
-            .map(function (p) {
-              return Math.max(p.rx, p.tx);
-            })
-            .concat([125000]),
-        );
-        // Split at missing samples so neither the line nor the fill bridges a gap.
-        var segments = [];
-        history.forEach(function (point, index) {
-          if (!index || point.time - history[index - 1].time > 30)
-            segments.push([]);
-          segments[segments.length - 1].push({
-            x: ((60 - history.length + index) * 720) / 59,
-            rx: 160 - (point.rx / max) * 140,
-            tx: 160 - (point.tx / max) * 140,
-          });
-        });
-
-        function curve(points, key) {
-          var steps = points.slice(1).map(function (point, i) {
-            return point[key] - points[i][key];
-          });
-          // Harmonic-mean tangents keep each curve between its samples.
-          var slopes = points.map(function (_, i) {
-            if (!i) return steps[0];
-            if (i === steps.length) return steps[i - 1];
-            var before = steps[i - 1],
-              after = steps[i];
-            return before * after > 0
-              ? (2 * before * after) / (before + after)
-              : 0;
-          });
-          return points
-            .slice(1)
-            .map(function (point, i) {
-              var start = points[i],
-                dx = (point.x - start.x) / 3;
-              return (
-                "C" +
-                [
-                  start.x + dx,
-                  start[key] + slopes[i] / 3,
-                  point.x - dx,
-                  point[key] - slopes[i + 1] / 3,
-                  point.x,
-                  point[key],
-                ]
-                  .map(function (n) {
-                    return n.toFixed(1);
-                  })
-                  .join(" ")
-              );
-            })
-            .join(" ");
-        }
-
-        ["rx", "tx"].forEach(function (key) {
-          var lines = [],
-            fills = [];
-          segments.forEach(function (points) {
-            var first = points[0],
-              last = points[points.length - 1];
-            var start = first.x.toFixed(1) + " " + first[key].toFixed(1);
-            var path = curve(points, key);
-            lines.push("M" + start + path);
-            if (points.length > 1)
-              fills.push(
-                "M" +
-                  first.x.toFixed(1) +
-                  " 160L" +
-                  start +
-                  path +
-                  "L" +
-                  last.x.toFixed(1) +
-                  " 160Z",
-              );
-          });
-          if (key === "rx" && fills.length) {
-            var area = document.createElementNS(ns, "path");
-            area.setAttribute("d", fills.join(" "));
-            area.setAttribute("class", "cpe-chart-area");
-            svg.appendChild(area);
-          }
-          var line = document.createElementNS(ns, "path");
-          line.setAttribute("d", lines.join(" "));
-          line.setAttribute("stroke-linecap", "round");
-          line.setAttribute("stroke-linejoin", "round");
-          line.setAttribute("class", "cpe-line " + key);
-          svg.appendChild(line);
-        });
-        svg.setAttribute("preserveAspectRatio", "none");
-        svg.setAttribute("tabindex", "0");
-        svg.setAttribute(
-          "aria-label",
-          "实时速率曲线，悬停或使用左右方向键查看采样时间与速率",
-        );
-        var chart = E("div", { class: "cpe-chart" });
-        var tooltip = E("div", {
-          class: "cpe-chart-tooltip",
-          hidden: true,
-          role: "status",
-        });
-        var guide = document.createElementNS(ns, "path");
-        guide.setAttribute("class", "cpe-chart-guide");
-        guide.style.display = "none";
-        svg.appendChild(guide);
-        var markers = ["rx", "tx"].map(function (key) {
-          var dot = document.createElementNS(ns, "circle");
-          dot.setAttribute("class", "cpe-chart-marker " + key);
-          dot.setAttribute("r", "3");
-          dot.style.display = "none";
-          svg.appendChild(dot);
-          return dot;
-        });
-        function hideTooltip() {
-          chartHover = null;
-          tooltip.hidden = true;
-          guide.style.display = "none";
-          markers.forEach(function (dot) {
-            dot.style.display = "none";
-          });
-        }
-        function showSample(fraction) {
-          if (!history.length) return;
-          var slot = Math.max(0, Math.min(59, fraction * 59)),
-            start = 60 - history.length;
-          if (slot < start - 0.5) {
-            hideTooltip();
-            return;
-          }
-          var index = Math.max(
-              0,
-              Math.min(history.length - 1, Math.round(slot - start)),
-            ),
-            point = history[index];
-          var x = ((start + index) * 720) / 59;
-          chartHover = fraction;
-          guide.setAttribute("d", "M" + x + " 0V170");
-          guide.style.display = "";
-          markers.forEach(function (dot, i) {
-            dot.setAttribute("cx", String(x));
-            dot.setAttribute(
-              "cy",
-              String(160 - (point[i ? "tx" : "rx"] / max) * 140),
-            );
-            dot.style.display = "";
-          });
-          tooltip.replaceChildren(
-            E(
-              "strong",
-              {},
-              new Date(point.time * 1000).toLocaleTimeString("zh-CN", {
-                hour12: false,
-              }),
-            ),
-            E(
-              "div",
-              { class: "cpe-tooltip-rx" },
-              "↓ 下载 " + ((point.rx * 8) / 1e6).toFixed(2) + " Mbps",
-            ),
-            E(
-              "div",
-              { class: "cpe-tooltip-tx" },
-              "↑ 上传 " + ((point.tx * 8) / 1e6).toFixed(2) + " Mbps",
-            ),
-          );
-          tooltip.hidden = false;
-          var width = chart.getBoundingClientRect().width;
-          var plotRect = svg.getBoundingClientRect(),
-            chartRect = chart.getBoundingClientRect();
-          tooltip.style.left =
-            Math.max(
-              0,
-              Math.min(
-                width - tooltip.offsetWidth,
-                plotRect.left -
-                  chartRect.left +
-                  (x / 720) * plotRect.width -
-                  tooltip.offsetWidth / 2,
-              ),
-            ) + "px";
-        }
-        function pointAt(event) {
-          var rect = svg.getBoundingClientRect();
-          if (rect.width) showSample((event.clientX - rect.left) / rect.width);
-        }
-        svg.addEventListener("pointermove", pointAt);
-        svg.addEventListener("pointerdown", pointAt);
-        svg.addEventListener("pointerleave", function (event) {
-          if (svg.isConnected && event.pointerType !== "touch") hideTooltip();
-        });
-        svg.addEventListener("keydown", function (event) {
-          if (!history.length) return;
-          var index =
-            chartHover == null
-              ? history.length - 1
-              : Math.round(chartHover * 59 - (60 - history.length));
-          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-            event.preventDefault();
-            index = Math.max(
-              0,
-              Math.min(
-                history.length - 1,
-                index + (event.key === "ArrowLeft" ? -1 : 1),
-              ),
-            );
-            showSample((60 - history.length + index) / 59);
-          } else if (event.key === "Escape") hideTooltip();
-        });
-        svg.addEventListener("blur", function () {
-          if (svg.isConnected) hideTooltip();
-        });
-        chart.append(
-          E("div", { class: "cpe-chart-axis", "aria-hidden": "true" }, [
-            E("span", {}, ((max * 8) / 1e6).toFixed(1)),
-            E("span", {}, ((max * 4) / 1e6).toFixed(1)),
-            E("span", {}, "0"),
-          ]),
-          svg,
-          tooltip,
-        );
-        speed.appendChild(chart);
-        speed.appendChild(
-          E("div", { class: "cpe-time-axis" }, [
-            E(
-              "span",
-              {},
-              history.length
-                ? new Date(history[0].time * 1000).toLocaleTimeString("zh-CN", {
-                    hour12: false,
-                  })
-                : "等待采样",
-            ),
-            E("span", {}, "现在"),
-          ]),
-        );
-        speed.appendChild(
-          E("div", { class: "cpe-chart-caption" }, [
-            E("span", {}, [
-              E("span", { class: "cpe-rx-label" }, "↓ 下载"),
-              " / ",
-              E("span", { class: "cpe-tx-label" }, "↑ 上传"),
-            ]),
-            E("span", {}, "刻度上限 " + ((max * 8) / 1e6).toFixed(1) + " Mbps"),
-          ]),
-        );
-        var signals = card(
-          "蜂窝信号",
-          [
-            E(
-              "div",
-              { class: "cpe-signal-grid" },
-              ["RSRP", "RSRQ", "SINR"].map(function (k) {
-                var n = parseFloat(c[k]),
-                  min = k === "RSRP" ? -140 : k === "RSRQ" ? -20 : -10,
-                  max = k === "RSRP" ? -65 : k === "RSRQ" ? -3 : 30;
-                var pct = Number.isFinite(n)
-                  ? Math.max(0, Math.min(100, ((n - min) / (max - min)) * 100))
-                  : 0;
-                return E("div", {}, [
-                  metric(
-                    k,
-                    Number.isFinite(n) ? String(n) : "—",
-                    k === "RSRP" ? "dBm" : "dB",
-                  ),
-                  E("progress", { max: 100, value: pct, "aria-label": k }),
-                ]);
-              }),
-            ),
-            detail(
-              carrierValues(r[5], "Band").length > 1
-                ? "主载波频段 / 聚合载波"
-                : "频段",
-              bands(r[5]),
-            ),
-            detail(
-              c.EARFCN && !c.ARFCN ? "PCI / EARFCN" : "PCI / ARFCN",
-              carrierIds(r[5], "Physical Cell ID") +
-                " / " +
-                carrierIds(r[5], c.ARFCN ? "ARFCN" : "EARFCN"),
-            ),
-            detail(
-              "下行带宽 / 上行带宽",
-              bandwidth(r[5], "DL") + " / " + bandwidth(r[5], "UL"),
-            ),
-            E("div", { class: "cpe-sensor-row" }, [
-              detail("温度", b.temperature),
-              detail("电压", b.voltage),
-            ]),
-          ],
-          "cpe-signals",
-        );
-        var memory = sys.memory || {},
-          mem = memory.total
-            ? 100 *
-              (1 -
-                (memory.available != null ? memory.available : memory.free) /
-                  memory.total)
-            : null;
-        var stats = E("div", { class: "cpe-summary" }, [
-          metric(
-            "今日用量",
-            t && t.config && t.config.enabled && !t.stale
-              ? bytes(((t.today || {}).rx || 0) + ((t.today || {}).tx || 0))
-              : "—",
-            "蜂窝接口统计",
-          ),
-          metric(
-            "总连接数",
-            connectionCount == null
-              ? "—"
-              : connectionCount.toLocaleString("zh-CN"),
-            "连接跟踪表（TCP / UDP 等）",
-          ),
-          metric(
-            "内存占用",
-            mem == null ? "—" : mem.toFixed(0) + "%",
-            bytes(memory.total) + " 总内存",
-          ),
-          metric(
-            "运行时间",
-            sys.uptime != null
-              ? Math.floor(sys.uptime / 86400) +
-                  " 天 " +
-                  Math.floor((sys.uptime % 86400) / 3600) +
-                  " 小时"
-              : "—",
-            "系统持续运行",
-          ),
-        ]);
-        Array.from(stats.children).forEach(function (item, index) {
-          var label = item.querySelector(".cpe-muted");
-          label.classList.add("cpe-stat-label");
-          label.prepend(
-            E(
-              "span",
-              { class: "cpe-stat-icon" },
-              icon(["traffic", "link", "memory", "clock"][index]),
-            ),
-          );
-        });
-        var clients = card("已连接设备", [
-          E(
-            "div",
-            { class: "cpe-list" },
-            connectedDevices && connectedDevices.length
-              ? connectedDevices.map(function (x) {
-                  return E("div", { class: "cpe-client" }, [
-                    E(
-                      "div",
-                      { class: "cpe-client-icon", "aria-hidden": "true" },
-                      icon(
-                        /iphone|phone|android|手机/i.test(x.hostname || "")
-                          ? "phone"
-                          : "monitor",
-                      ),
-                    ),
-                    E("div", {}, [
-                      E("strong", {}, x.hostname || "未命名设备"),
-                      E("small", { class: "cpe-muted" }, x.macaddr || ""),
-                    ]),
-                    E("span", { class: "cpe-muted" }, x.ipaddr || "—"),
-                  ]);
+            {},
+            history.length
+              ? new Date(history[0].time * 1000).toLocaleTimeString("zh-CN", {
+                  hour12: false,
                 })
-              : [
-                  E(
-                    "p",
-                    { class: "cpe-muted" },
-                    connectedDevices
-                      ? "暂未检测到活跃的局域网设备。"
-                      : "设备连接状态暂不可用，请检查读取权限。",
-                  ),
-                ],
+              : "等待采样",
           ),
-        ]);
-        var interfaces = card("网络接口", [
+          E("span", {}, "现在"),
+        ]),
+      );
+      speed.appendChild(
+        E("div", { class: "cpe-chart-caption" }, [
+          E("span", {}, [
+            E("span", { class: "cpe-rx-label" }, "↓ 下载"),
+            " / ",
+            E("span", { class: "cpe-tx-label" }, "↑ 上传"),
+          ]),
+          E("span", {}, "刻度上限 " + ((max * 8) / 1e6).toFixed(1) + " Mbps"),
+        ]),
+      );
+      var signals = card(
+        "蜂窝信号",
+        [
           E(
             "div",
-            { class: "cpe-list" },
-            nets
-              .filter(function (n) {
-                return n.getName() !== "loopback";
-              })
-              .map(function (n) {
-                var role = interfaceRoles[n.getName()] || "";
-                return E("div", { class: "cpe-interface" }, [
+            { class: "cpe-signal-grid" },
+            ["RSRP", "RSRQ", "SINR"].map(function (k) {
+              var n = parseFloat(c[k]),
+                min = k === "RSRP" ? -140 : k === "RSRQ" ? -20 : -10,
+                max = k === "RSRP" ? -65 : k === "RSRQ" ? -3 : 30;
+              var pct = Number.isFinite(n)
+                ? Math.max(0, Math.min(100, ((n - min) / (max - min)) * 100))
+                : 0;
+              return E("div", {}, [
+                metric(
+                  k,
+                  Number.isFinite(n) ? String(n) : "—",
+                  k === "RSRP" ? "dBm" : "dB",
+                ),
+                E("progress", { max: 100, value: pct, "aria-label": k }),
+              ]);
+            }),
+          ),
+          detail(
+            carrierValues(r[5], "Band").length > 1
+              ? "主载波频段 / 聚合载波"
+              : "频段",
+            bands(r[5]),
+          ),
+          detail(
+            c.EARFCN && !c.ARFCN ? "PCI / EARFCN" : "PCI / ARFCN",
+            carrierIds(r[5], "Physical Cell ID") +
+              " / " +
+              carrierIds(r[5], c.ARFCN ? "ARFCN" : "EARFCN"),
+          ),
+          detail(
+            "下行带宽 / 上行带宽",
+            bandwidth(r[5], "DL") + " / " + bandwidth(r[5], "UL"),
+          ),
+          E("div", { class: "cpe-sensor-row" }, [
+            detail("温度", b.temperature),
+            detail("电压", b.voltage),
+          ]),
+        ],
+        "cpe-signals",
+      );
+      var memory = sys.memory || {},
+        mem = memory.total
+          ? 100 *
+            (1 -
+              (memory.available != null ? memory.available : memory.free) /
+                memory.total)
+          : null;
+      var stats = E("div", { class: "cpe-summary" }, [
+        metric(
+          "今日用量",
+          t && t.config && t.config.enabled && !t.stale
+            ? bytes(((t.today || {}).rx || 0) + ((t.today || {}).tx || 0))
+            : "—",
+          "蜂窝接口统计",
+        ),
+        metric(
+          "总连接数",
+          connectionCount == null
+            ? "—"
+            : connectionCount.toLocaleString("zh-CN"),
+          "连接跟踪表（TCP / UDP 等）",
+        ),
+        metric(
+          "内存占用",
+          mem == null ? "—" : mem.toFixed(0) + "%",
+          bytes(memory.total) + " 总内存",
+        ),
+        metric(
+          "运行时间",
+          sys.uptime != null
+            ? Math.floor(sys.uptime / 86400) +
+                " 天 " +
+                Math.floor((sys.uptime % 86400) / 3600) +
+                " 小时"
+            : "—",
+          "系统持续运行",
+        ),
+      ]);
+      Array.from(stats.children).forEach(function (item, index) {
+        var label = item.querySelector(".cpe-muted");
+        label.classList.add("cpe-stat-label");
+        label.prepend(
+          E(
+            "span",
+            { class: "cpe-stat-icon" },
+            icon(["traffic", "link", "memory", "clock"][index]),
+          ),
+        );
+      });
+      var clients = card("已连接设备", [
+        E(
+          "div",
+          { class: "cpe-list" },
+          connectedDevices && connectedDevices.length
+            ? connectedDevices.map(function (x) {
+                return E("div", { class: "cpe-client" }, [
                   E(
-                    "span",
-                    {
-                      class: "cpe-interface-icon " + (role ? "is-" + role : ""),
-                      title:
-                        role === "wan"
-                          ? "外网接口"
-                          : role === "lan"
-                            ? "内网接口"
-                            : "其他接口",
-                    },
-                    icon("network"),
+                    "div",
+                    { class: "cpe-client-icon", "aria-hidden": "true" },
+                    icon(
+                      /iphone|phone|android|手机/i.test(x.hostname || "")
+                        ? "phone"
+                        : "monitor",
+                    ),
                   ),
                   E("div", {}, [
-                    E("strong", {}, n.getName()),
+                    E("strong", {}, x.hostname || "未命名设备"),
+                    E("small", { class: "cpe-muted" }, x.ipaddr || "—"),
                     E(
                       "small",
-                      { class: "cpe-muted" },
-                      n.getIPAddr() || n.getIP6Addr() || "无地址",
+                      { class: "cpe-muted cpe-client-mac" },
+                      x.macaddr || "",
                     ),
                   ]),
-                  E(
-                    "span",
-                    {
-                      class:
-                        "cpe-interface-status " + (n.isUp() ? "is-online" : ""),
-                    },
-                    n.isUp() ? "已连接" : "未连接",
-                  ),
+                  E("span", { class: "cpe-client-connected" }, "在线"),
                 ]);
-              }),
+              })
+            : [
+                E(
+                  "p",
+                  { class: "cpe-muted" },
+                  connectedDevices
+                    ? "暂未检测到活跃的局域网设备。"
+                    : "设备连接状态暂不可用，请检查读取权限。",
+                ),
+              ],
+        ),
+      ]);
+      var interfaces = card("网络接口", [
+        E(
+          "div",
+          { class: "cpe-list" },
+          nets
+            .filter(function (n) {
+              return n.getName() !== "loopback";
+            })
+            .map(function (n) {
+              var role = interfaceRoles[n.getName()] || "";
+              return E("div", { class: "cpe-interface" }, [
+                E(
+                  "span",
+                  {
+                    class: "cpe-interface-icon " + (role ? "is-" + role : ""),
+                    title:
+                      role === "wan"
+                        ? "外网接口"
+                        : role === "lan"
+                          ? "内网接口"
+                          : "其他接口",
+                  },
+                  icon("network"),
+                ),
+                E("div", {}, [
+                  E("strong", {}, n.getName()),
+                  E(
+                    "small",
+                    { class: "cpe-muted" },
+                    n.getIPAddr() || n.getIP6Addr() || "无地址",
+                  ),
+                ]),
+                E(
+                  "span",
+                  {
+                    class:
+                      "cpe-interface-status " + (n.isUp() ? "is-online" : ""),
+                  },
+                  n.isUp() ? "已连接" : "未连接",
+                ),
+              ]);
+            }),
+        ),
+      ]);
+      clients
+        .querySelector("h3")
+        .appendChild(
+          E(
+            "span",
+            { class: "cpe-count" },
+            connectedDevices ? String(connectedDevices.length) : "—",
           ),
-        ]);
-        clients
-          .querySelector("h3")
-          .appendChild(
-            E(
-              "span",
-              { class: "cpe-count" },
-              connectedDevices ? String(connectedDevices.length) : "—",
-            ),
-          );
-        clients
-          .querySelector(".cpe-card-heading")
-          .appendChild(
-            E(
-              "a",
-              { href: L.url("admin", "network", "dhcp"), class: "cpe-manage" },
-              "管理 ↗",
-            ),
-          );
-        interfaces.querySelector(".cpe-card-heading").appendChild(
+        );
+      clients
+        .querySelector(".cpe-card-heading")
+        .appendChild(
           E(
             "a",
-            {
-              href: L.url("admin", "network", "network"),
-              class: "cpe-manage",
-            },
+            { href: L.url("admin", "network", "dhcp"), class: "cpe-manage" },
             "管理 ↗",
           ),
         );
-        live.replaceChildren(
-          hero,
-          E("div", { class: "cpe-main-grid" }, [speed, signals]),
-          stats,
+      interfaces.querySelector(".cpe-card-heading").appendChild(
+        E(
+          "a",
+          {
+            href: L.url("admin", "network", "network"),
+            class: "cpe-manage",
+          },
+          "管理 ↗",
+        ),
+      );
+      live.replaceChildren(
+        hero,
+        E("div", { class: "cpe-main-grid" }, [speed, signals]),
+        stats,
+      );
+      clientsCard.replaceWith(clients);
+      interfacesCard.replaceWith(interfaces);
+      clientsCard = clients;
+      interfacesCard = interfaces;
+      if (chartHover != null) showSample(chartHover);
+      if (!modems.length)
+        live.prepend(
+          E(
+            "div",
+            { class: "alert-message warning" },
+            "未检测到可用的模组，请检查模组配置。",
+          ),
         );
-        clientsCard.replaceWith(clients);
-        interfacesCard.replaceWith(interfaces);
-        clientsCard = clients;
-        interfacesCard = interfaces;
-        if (chartHover != null) showSample(chartHover);
-        if (!modems.length)
-          live.prepend(
-            E(
-              "div",
-              { class: "alert-message warning" },
-              "未检测到可用的模组，请检查模组配置。",
-            ),
-          );
-        if (loaded && !r[4] && id)
-          live.prepend(
-            E(
-              "div",
-              { class: "alert-message warning" },
-              "暂时无法读取蜂窝信息，请检查 QModem 服务和访问权限。",
-            ),
-          );
-        if (loaded) {
-          stamp.textContent =
-            "更新于 " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
-          sms.refresh(id);
-        }
+      if (loaded && !r[4] && id)
+        live.prepend(
+          E(
+            "div",
+            { class: "alert-message warning" },
+            "暂时无法读取蜂窝信息，请检查 QModem 服务和访问权限。",
+          ),
+        );
+      if (loaded) {
+        stamp.textContent =
+          "更新于 " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
+        sms.refresh(id);
+      }
     }
     function refresh() {
       var id = selected,

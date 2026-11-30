@@ -147,56 +147,53 @@ return L.Class.extend({
     );
     button.addEventListener("click", function () {
       button.disabled = true;
-      var body = E("tbody");
+      var body = E("div", { class: "shadcn-update-cards" });
       var rows = {};
       [
         ["qmodem", "QModem"],
         ["theme", "luci-theme-shadcn"],
       ].forEach(function (item) {
-        var version = E("td", { class: "td", "data-title": "当前版本" }, "—"),
+        var version = E("span", { class: "shadcn-update-version" }, "—"),
           state = E(
-            "td",
-            { class: "td", "data-title": "更新状态" },
+            "span",
+            { class: "shadcn-update-state", "aria-live": "polite" },
             "正在检查…",
           ),
-          action = E("td", {
-            class: "td right",
-            style: "width:1%;white-space:nowrap",
-          });
+          action = E("div", { class: "shadcn-update-action" });
         rows[item[0]] = { version: version, state: state, action: action };
         body.appendChild(
-          E("tr", { class: "tr" }, [
-            E("td", { class: "td", "data-title": "组件" }, item[1]),
-            version,
-            state,
-            action,
+          E("article", { class: "shadcn-update-component" }, [
+            E("div", { class: "shadcn-update-identity" }, [
+              E(
+                "span",
+                { class: "shadcn-update-icon", "aria-hidden": "true" },
+                item[0] === "qmodem" ? "Q" : "S",
+              ),
+              E("div", {}, [
+                E("h5", {}, item[1]),
+                E("p", {}, [E("span", {}, "当前版本 "), version]),
+              ]),
+            ]),
+            E("div", { class: "shadcn-update-footer" }, [state, action]),
           ]),
         );
       });
-      ui.showModal("检查更新", [
-        E("table", { class: "table shadcn-update-table" }, [
-          E(
-            "thead",
-            {},
-            E("tr", { class: "tr cbi-section-table-titles" }, [
-              E("th", { class: "th" }, "组件"),
-              E("th", { class: "th" }, "当前版本"),
-              E("th", { class: "th" }, "更新状态"),
-              E("th", { class: "th", "aria-label": "操作" }),
-            ]),
-          ),
+      ui.showModal(
+        "检查更新",
+        [
           body,
-        ]),
-        E(
-          "div",
-          { class: "right" },
           E(
-            "button",
-            { type: "button", class: "cbi-button", click: ui.hideModal },
-            "关闭",
+            "div",
+            { class: "right" },
+            E(
+              "button",
+              { type: "button", class: "cbi-button", click: ui.hideModal },
+              "关闭",
+            ),
           ),
-        ),
-      ]);
+        ],
+        "shadcn-update-modal",
+      );
       function paint(data, remote) {
         (data.components || []).forEach(function (component) {
           var row = rows[component.name];

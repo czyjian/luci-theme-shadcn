@@ -73,3 +73,26 @@
     @apply bg-panel-bg! m-2 bg-[linear-gradient(var(--info-a10),var(--info-a10))] shadow-none;
   }
 }
+
+/* Inbox shell; keep the requested blue message surface and read behavior. */
+#notification-panel[data-open] {
+  @apply rounded-2xl;
+  .shadcn-notification-heading {
+    @apply px-5 py-4;
+  }
+  .shadcn-notification-list {
+    @apply space-y-2 p-3;
+  }
+  .alert-message {
+    @apply m-0 gap-4 px-4 py-4;
+  }
+  .alert-message[data-unread] {
+    @apply border-info-a30;
+  }
+  .shadcn-notification-clear-all {
+    @apply bg-muted-a30 py-3 text-sm;
+  }
+  .shadcn-notification-empty {
+    @apply m-0 py-10 text-center;
+  }
+}

@@ -113,3 +113,47 @@
     }
   }
 }
+
+/* Update components are cards, with a stable version line and separate action footer. */
+#modal_overlay > .modal.shadcn-update-modal {
+  @apply max-w-xl gap-5 rounded-2xl max-md:mx-4 max-md:w-[calc(100%-2rem)] max-md:p-4;
+  > h4 {
+    @apply text-left text-lg font-semibold;
+  }
+  > .right {
+    @apply m-0 border-t-0 px-0 pt-0 pb-0;
+  }
+  .shadcn-update-cards {
+    @apply flex min-w-0 flex-col gap-3;
+  }
+  .shadcn-update-component {
+    @apply border-border overflow-hidden rounded-xl border;
+  }
+  .shadcn-update-identity {
+    @apply flex items-center gap-3 p-4;
+  }
+  .shadcn-update-identity > div {
+    @apply min-w-0;
+  }
+  .shadcn-update-icon {
+    @apply bg-muted text-foreground inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-base font-semibold;
+  }
+  .shadcn-update-identity h5 {
+    @apply m-0 text-sm font-semibold break-all;
+  }
+  .shadcn-update-identity p {
+    @apply text-muted-foreground mt-1 mb-0 text-xs break-all;
+  }
+  .shadcn-update-version {
+    @apply text-foreground tabular-nums;
+  }
+  .shadcn-update-footer {
+    @apply border-border bg-muted-a30 flex min-h-12 items-center justify-between gap-3 border-t px-4 py-2;
+  }
+  .shadcn-update-state {
+    @apply text-muted-foreground text-xs;
+  }
+  .shadcn-update-action {
+    @apply shrink-0;
+  }
+}

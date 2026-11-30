@@ -165,7 +165,7 @@
     @apply flex flex-col;
   }
   .cpe-sms-list {
-    @apply flex max-h-64 flex-1 flex-col overflow-y-auto;
+    @apply flex max-h-64 min-h-0 flex-1 flex-col overflow-y-auto lg:max-h-none;
 
     button {
       @apply border-border hover:bg-muted focus-visible:outline-ring block w-full shrink-0 cursor-pointer rounded-none border-0 border-b bg-transparent px-2 py-2.5 text-left text-sm last:border-b-0 focus-visible:-outline-offset-2;
@@ -197,40 +197,66 @@
   .cpe-sms h3 > .cpe-sms-unread {
     @apply ml-2 align-middle;
   }
+  /* Chat card: fixed header, independently scrolling thread, inset composer. */
   .cpe-sms-dialog {
-    @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto w-[min(49.92rem,calc(100vw-2rem))] rounded-xl border p-0 shadow-lg;
-
+    @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto h-[min(44rem,85dvh)] max-h-[calc(100dvh-2rem)] w-[min(38rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border p-0 shadow-sm;
+    &[open] {
+      @apply flex flex-col;
+    }
     &::backdrop {
       @apply bg-black/40;
     }
-
     header {
-      @apply border-border flex items-center justify-between gap-3 border-b px-4 py-3;
+      @apply border-border flex shrink-0 items-center justify-between gap-4 border-b px-6 py-5;
     }
-
+    .cpe-sms-dialog-heading {
+      @apply min-w-0;
+    }
     h3 {
-      @apply m-0 break-all;
+      @apply m-0 text-base font-semibold break-all;
+    }
+    header p {
+      @apply mt-1 mb-0 text-sm;
+    }
+    .cpe-sms-close {
+      @apply border-border bg-panel-bg text-foreground hover:bg-muted inline-flex size-8 min-h-0 shrink-0 items-center justify-center rounded-full border p-0 text-xl font-normal shadow-none;
     }
   }
   .cpe-sms-thread {
-    @apply flex max-h-[55vh] flex-col gap-3 overflow-y-auto p-4;
+    @apply flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-6;
   }
   .cpe-sms-bubble {
-    @apply bg-muted max-w-[90%] self-start rounded-xl px-3 py-2 [overflow-wrap:anywhere] whitespace-pre-wrap;
-
+    @apply bg-muted max-w-[88%] self-start rounded-2xl px-4 py-3 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap;
+    small {
+      @apply mb-1 block text-xs;
+    }
     &.is-sent {
       @apply bg-primary-a10 self-end;
     }
   }
   .cpe-sms-reply {
-    @apply border-border flex flex-col gap-2 border-t p-4;
-
+    @apply flex shrink-0 flex-col gap-2 border-0 px-5 pt-2 pb-5;
+    .cpe-sms-composer {
+      @apply bg-muted focus-within:border-input flex flex-col gap-2 rounded-3xl border border-transparent p-3;
+    }
     textarea {
-      @apply border-border bg-background text-foreground focus-visible:outline-ring min-h-16 w-full resize-y rounded-lg border px-3 py-2 text-sm;
+      @apply text-foreground m-0 max-h-32 min-h-14 w-full resize-none rounded-none border-0 bg-transparent px-1 py-1 text-sm shadow-none focus:border-transparent focus:ring-0 focus:outline-none;
+    }
+    > .cpe-muted {
+      @apply px-2 text-xs;
+    }
+    > .cpe-muted:empty {
+      @apply hidden;
+    }
+    .cpe-sms-send {
+      @apply bg-foreground text-background hover:bg-foreground/85 inline-flex size-9 min-h-0 shrink-0 items-center justify-center rounded-full border-0 p-0 text-xl leading-none shadow-none disabled:cursor-not-allowed disabled:opacity-40;
     }
   }
   .cpe-sms-reply-actions {
     @apply flex items-center justify-between gap-3;
+  }
+  .cpe-sms-shortcut {
+    @apply pl-1 text-xs max-md:invisible;
   }
   .cpe-client,
   .cpe-interface {
@@ -424,4 +450,71 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-update-actions {
     @apply ml-auto flex shrink-0 justify-end;
   }
+}
+
+/* Dashboard items: self-contained identity, secondary information and trailing state. */
+.cpe-dashboard {
+  .cpe-bottom-grid > .cpe-card {
+    @apply flex min-w-0 flex-col overflow-hidden p-0;
+  }
+  .cpe-bottom-grid .cpe-card-heading {
+    @apply border-border m-0 min-h-16 shrink-0 border-b px-5 py-4;
+  }
+  .cpe-bottom-grid .cpe-list {
+    @apply flex flex-col gap-2 p-3;
+  }
+  .cpe-client,
+  .cpe-interface {
+    @apply bg-muted-a30 m-0 gap-3 rounded-xl border-0 px-3 py-3;
+  }
+  .cpe-client-icon,
+  .cpe-interface-icon {
+    @apply size-10 rounded-xl;
+  }
+  .cpe-client-connected {
+    @apply bg-success-a10 text-success shrink-0 rounded-full px-2 py-1 text-xs;
+  }
+  .cpe-client-mac {
+    @apply text-xs;
+  }
+  .cpe-list strong {
+    @apply text-sm font-medium;
+  }
+  .cpe-sms-list {
+    @apply gap-2 p-3;
+  }
+  .cpe-sms-list button {
+    @apply bg-muted-a30 hover:bg-muted flex items-center gap-3 rounded-xl border-0 px-3 py-3 text-left;
+  }
+  .cpe-sms-list .cpe-conversation-icon {
+    @apply bg-panel-bg text-muted-foreground inline-flex size-10 shrink-0 items-center justify-center rounded-xl;
+  }
+  .cpe-conversation-details {
+    @apply min-w-0 flex-1;
+  }
+  .cpe-conversation-details > .cpe-muted {
+    @apply mt-1 text-xs;
+  }
+  .cpe-conversation-chevron {
+    @apply text-muted-foreground shrink-0 text-xl;
+  }
+  .cpe-summary > .cpe-metric {
+    @apply relative gap-2;
+  }
+  .cpe-summary .cpe-stat-label {
+    @apply min-h-8 pr-10 text-base font-medium;
+  }
+  .cpe-summary .cpe-stat-icon {
+    @apply bg-muted text-muted-foreground absolute top-5 right-5;
+  }
+  .cpe-summary > .cpe-metric strong {
+    @apply mt-1 text-3xl font-semibold tracking-tight;
+  }
+  .cpe-summary > .cpe-metric small {
+    @apply text-xs;
+  }
+}
+
+.cpe-dashboard .cpe-sms-list .cpe-glyph {
+  @apply inline-flex;
 }
