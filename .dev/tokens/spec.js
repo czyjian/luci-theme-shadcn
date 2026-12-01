@@ -58,7 +58,7 @@ export const DERIVATIONS = {
   dark: {
     ...common,
     muted: ["shade", "bg", 0.03],
-    secondary: ["shade", "surface", 0.02],
+    secondary: ["shade", "surface", 0.085],
     label_surface: ["shade", "surface", -0.01],
     border: ["mix", "text", "bg", 0.14],
     panel_border: ["alpha", "text", 0.08],

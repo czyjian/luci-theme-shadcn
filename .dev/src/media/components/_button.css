@@ -23,11 +23,11 @@ input[type="reset"],
 .cbi-button-link,
 .cbi-button-up,
 .cbi-button-down {
-  @apply border-secondary bg-secondary text-secondary-foreground hover:bg-secondary-a80;
+  @apply border-border bg-secondary text-secondary-foreground hover:bg-secondary-a80;
 }
 
 .drag-handle {
-  @apply border-muted bg-muted text-muted-foreground hover:bg-muted-a80;
+  @apply border-border bg-muted text-muted-foreground hover:bg-muted-a80;
 }
 
 .btn.primary,
