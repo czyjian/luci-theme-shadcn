@@ -861,6 +861,8 @@ return view.extend({
       });
       var rxArea = document.createElementNS(ns, "path");
       rxArea.setAttribute("class", "cpe-chart-area");
+      var txArea = document.createElementNS(ns, "path");
+      txArea.setAttribute("class", "cpe-chart-area tx");
       var rxLine = document.createElementNS(ns, "path");
       rxLine.setAttribute("stroke-linecap", "round");
       rxLine.setAttribute("stroke-linejoin", "round");
@@ -872,7 +874,7 @@ return view.extend({
       var guide = document.createElementNS(ns, "path");
       guide.setAttribute("class", "cpe-chart-guide");
       guide.style.display = "none";
-      svg.append(rxArea, rxLine, txLine, guide);
+      svg.append(rxArea, txArea, rxLine, txLine, guide);
       var markers = ["rx", "tx"].map(function (key) {
         var dot = document.createElementNS(ns, "circle");
         dot.setAttribute("class", "cpe-chart-marker " + key);
@@ -1129,7 +1131,8 @@ return view.extend({
           }
           var rxLines = [],
             txLines = [],
-            fills = [];
+            fills = [],
+            txFills = [];
           for (var s = 0; s < segments.length; s++) {
             var pts = segments[s];
             if (!pts.length) continue;
@@ -1139,7 +1142,7 @@ return view.extend({
               txP = curvePath(pts, "tx");
             rxLines.push("M" + f.x.toFixed(1) + " " + f.rx.toFixed(1) + rxP);
             txLines.push("M" + f.x.toFixed(1) + " " + f.tx.toFixed(1) + txP);
-            if (pts.length > 1)
+            if (pts.length > 1) {
               fills.push(
                 "M" +
                   f.x.toFixed(1) +
@@ -1152,8 +1155,22 @@ return view.extend({
                   l.x.toFixed(1) +
                   " 165Z",
               );
+              txFills.push(
+                "M" +
+                  f.x.toFixed(1) +
+                  " 165L" +
+                  f.x.toFixed(1) +
+                  " " +
+                  f.tx.toFixed(1) +
+                  txP +
+                  "L" +
+                  l.x.toFixed(1) +
+                  " 165Z",
+              );
+            }
           }
           rxArea.setAttribute("d", fills.join(" "));
+          txArea.setAttribute("d", txFills.join(" "));
           rxLine.setAttribute("d", rxLines.join(" "));
           txLine.setAttribute("d", txLines.join(" "));
 

@@ -539,6 +539,9 @@ body:has(.cpe-dashboard) .content-card {
 .cpe-dashboard .cpe-live-switch[aria-checked="true"] .cpe-live-switch-thumb {
   @apply translate-x-3.5;
 }
+.cpe-dashboard .cpe-chart-area.tx {
+  @apply fill-[#10b981]/10 dark:fill-[#34d399]/15;
+}
 
 .cpe-dashboard .cpe-footer-copyright {
   @apply text-muted-foreground min-w-0 flex-1 px-2 text-center text-sm leading-relaxed break-words max-md:order-last max-md:basis-full max-md:px-0;
