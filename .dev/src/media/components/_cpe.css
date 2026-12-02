@@ -527,6 +527,22 @@ body:has(.cpe-dashboard) .content-card {
   @apply brightness-0 invert opacity-45;
 }
 
+.cpe-dashboard .cpe-live-switch {
+  @apply text-muted-foreground hover:text-foreground inline-flex min-h-0 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-xs font-medium shadow-none transition-colors;
+}
+.cpe-dashboard .cpe-live-switch-track {
+  @apply bg-border relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full p-0.5 transition-colors;
+}
+.cpe-dashboard .cpe-live-switch[aria-checked="true"] .cpe-live-switch-track {
+  @apply bg-primary;
+}
+.cpe-dashboard .cpe-live-switch-thumb {
+  @apply bg-background block h-3.5 w-3.5 rounded-full shadow-xs transition-transform;
+}
+.cpe-dashboard .cpe-live-switch[aria-checked="true"] .cpe-live-switch-thumb {
+  @apply translate-x-3.5;
+}
+
 .cpe-dashboard .cpe-footer-copyright {
   @apply text-muted-foreground min-w-0 flex-1 px-2 text-center text-sm leading-relaxed break-words max-md:order-last max-md:basis-full max-md:px-0;
 }

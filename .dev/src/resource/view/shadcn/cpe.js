@@ -710,6 +710,8 @@ function icon(name) {
     network: ["M12 2v20M2 12h20M5 5c5 4 9 4 14 0M5 19c5-4 9-4 14 0"],
     external: ["M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
     arrowUp: ["M12 19V5", "M5 12l7-7 7 7"],
+    pause: ["M6 4h4v16H6z", "M14 4h4v16h-4z"],
+    play: ["M6 4l13 8-13 8V4z"],
   };
   var ns = "http://www.w3.org/2000/svg",
     svg = document.createElementNS(ns, "svg");
@@ -827,7 +829,424 @@ return view.extend({
       previous = null,
       generation = 0,
       modemCache = null,
-      chartHover = null;
+      chartHover = null,
+      rtHistory = [],
+      displayMax = 125000,
+      rtModem = null,
+      rtBusy = false;
+
+    function createLiveSpeed() {
+      var rxM = metric("↓ 下载", "—", "Mbps"),
+        txM = metric("↑ 上传", "—", "Mbps"),
+        ifM = metric("监测接口", "—", "最近 60 个采样点");
+      var rxVal = rxM.querySelector("strong"),
+        txVal = txM.querySelector("strong"),
+        ifaceVal = ifM.querySelector("strong");
+      var ns = "http://www.w3.org/2000/svg",
+        svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", "0 0 720 170");
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.style.overflow = "hidden";
+      svg.setAttribute("role", "img");
+      svg.setAttribute("tabindex", "0");
+      svg.setAttribute(
+        "aria-label",
+        "蜂窝接口实时速率：下载为蓝色实线，上传为橙色虚线",
+      );
+      [30, 75, 120, 165].forEach(function (y) {
+        var l = document.createElementNS(ns, "path");
+        l.setAttribute("d", "M0 " + y + "H720");
+        l.setAttribute("class", "cpe-gridline");
+        svg.appendChild(l);
+      });
+      var rxArea = document.createElementNS(ns, "path");
+      rxArea.setAttribute("class", "cpe-chart-area");
+      var rxLine = document.createElementNS(ns, "path");
+      rxLine.setAttribute("stroke-linecap", "round");
+      rxLine.setAttribute("stroke-linejoin", "round");
+      rxLine.setAttribute("class", "cpe-line rx");
+      var txLine = document.createElementNS(ns, "path");
+      txLine.setAttribute("stroke-linecap", "round");
+      txLine.setAttribute("stroke-linejoin", "round");
+      txLine.setAttribute("class", "cpe-line tx");
+      var guide = document.createElementNS(ns, "path");
+      guide.setAttribute("class", "cpe-chart-guide");
+      guide.style.display = "none";
+      svg.append(rxArea, rxLine, txLine, guide);
+      var markers = ["rx", "tx"].map(function (key) {
+        var dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("class", "cpe-chart-marker " + key);
+        dot.setAttribute("r", "3");
+        dot.style.display = "none";
+        svg.appendChild(dot);
+        return dot;
+      });
+      var chart = E("div", { class: "cpe-chart" });
+      var tooltip = E("div", {
+        class: "cpe-chart-tooltip",
+        hidden: true,
+        role: "status",
+      });
+      var yMaxEl = E("span", {}, "1.0"),
+        yMidEl = E("span", {}, "0.5"),
+        startTimeEl = E("span", {}, "等待采样"),
+        capLabelEl = E("span", {}, "刻度上限 1.0 Mbps");
+
+      function hideTooltip() {
+        chartHover = null;
+        tooltip.hidden = true;
+        guide.style.display = "none";
+        markers.forEach(function (dot) {
+          dot.style.display = "none";
+        });
+      }
+      function showSample(fraction) {
+        if (!rtHistory.length) return;
+        var rightSec =
+            rtPaused && pausedRightSec != null
+              ? pausedRightSec
+              : Math.min(
+                  Date.now() / 1000 - 1.0,
+                  rtHistory[rtHistory.length - 1].time,
+                ),
+          leftSec = rightSec - 59,
+          targetSec = leftSec + Math.max(0, Math.min(1, fraction)) * 59;
+        var best = null,
+          bestDist = Infinity;
+        for (var i = 0; i < rtHistory.length; i++) {
+          var d = Math.abs(rtHistory[i].time - targetSec);
+          if (d < bestDist) {
+            bestDist = d;
+            best = rtHistory[i];
+          }
+        }
+        if (!best || bestDist > 3) {
+          hideTooltip();
+          return;
+        }
+        var x = ((best.time - leftSec) / 59) * 720;
+        chartHover = fraction;
+        guide.setAttribute("d", "M" + x.toFixed(1) + " 0V170");
+        guide.style.display = "";
+        markers.forEach(function (dot, i) {
+          dot.setAttribute("cx", x.toFixed(1));
+          dot.setAttribute(
+            "cy",
+            String(165 - (best[i ? "tx" : "rx"] / displayMax) * 135),
+          );
+          dot.style.display = "";
+        });
+        tooltip.replaceChildren(
+          E(
+            "strong",
+            {},
+            new Date(best.time * 1000).toLocaleTimeString("zh-CN", {
+              hour12: false,
+            }),
+          ),
+          E(
+            "div",
+            { class: "cpe-tooltip-rx" },
+            "↓ 下载 " + ((best.rx * 8) / 1e6).toFixed(2) + " Mbps",
+          ),
+          E(
+            "div",
+            { class: "cpe-tooltip-tx" },
+            "↑ 上传 " + ((best.tx * 8) / 1e6).toFixed(2) + " Mbps",
+          ),
+        );
+        tooltip.hidden = false;
+        var width = chart.getBoundingClientRect().width,
+          plotRect = svg.getBoundingClientRect(),
+          chartRect = chart.getBoundingClientRect();
+        tooltip.style.left =
+          Math.max(
+            0,
+            Math.min(
+              width - tooltip.offsetWidth,
+              plotRect.left -
+                chartRect.left +
+                (x / 720) * plotRect.width -
+                tooltip.offsetWidth / 2,
+            ),
+          ) + "px";
+      }
+      function pointAt(event) {
+        var rect = svg.getBoundingClientRect();
+        if (rect.width) showSample((event.clientX - rect.left) / rect.width);
+      }
+      svg.addEventListener("pointermove", pointAt);
+      svg.addEventListener("pointerdown", pointAt);
+      svg.addEventListener("pointerleave", function (event) {
+        if (svg.isConnected && event.pointerType !== "touch") hideTooltip();
+      });
+      svg.addEventListener("blur", function () {
+        if (svg.isConnected) hideTooltip();
+      });
+
+      chart.append(
+        E("div", { class: "cpe-chart-axis", "aria-hidden": "true" }, [
+          yMaxEl,
+          yMidEl,
+          E("span", {}, "0"),
+        ]),
+        svg,
+        tooltip,
+      );
+      var cardEl = card(
+        "实时流量",
+        [
+          E("div", { class: "cpe-speeds" }, [rxM, txM, ifM]),
+          chart,
+          E("div", { class: "cpe-time-axis" }, [
+            startTimeEl,
+            E("span", {}, "现在"),
+          ]),
+          E("div", { class: "cpe-chart-caption" }, [
+            E("span", {}, [
+              E("span", { class: "cpe-rx-label" }, "↓ 下载"),
+              " / ",
+              E("span", { class: "cpe-tx-label" }, "↑ 上传"),
+            ]),
+            capLabelEl,
+          ]),
+        ],
+        "cpe-traffic",
+      );
+
+      var rtPaused = false,
+        pausedRightSec = null;
+      var switchLabel = E("span", {}, "实时");
+      var pauseBtn = E(
+        "button",
+        {
+          type: "button",
+          role: "switch",
+          class: "cpe-live-switch",
+          "aria-checked": "true",
+          title: "暂停实时流量",
+          "aria-label": "实时流量刷新开关",
+        },
+        [
+          switchLabel,
+          E("span", { class: "cpe-live-switch-track", "aria-hidden": "true" }, [
+            E("span", { class: "cpe-live-switch-thumb" }),
+          ]),
+        ],
+      );
+      pauseBtn.addEventListener("click", function () {
+        rtPaused = !rtPaused;
+        pauseBtn.setAttribute("aria-checked", rtPaused ? "false" : "true");
+        switchLabel.textContent = rtPaused ? "暂停" : "实时";
+        if (rtPaused) {
+          pausedRightSec = rtHistory.length
+            ? Math.min(
+                Date.now() / 1000 - 1.0,
+                rtHistory[rtHistory.length - 1].time,
+              )
+            : null;
+          pauseBtn.title = "继续实时流量";
+        } else {
+          pausedRightSec = null;
+          pauseBtn.title = "暂停实时流量";
+          sampleTraffic();
+        }
+      });
+      cardEl.querySelector(".cpe-card-heading").appendChild(pauseBtn);
+
+      function curvePath(points, key) {
+        var steps = points.slice(1).map(function (point, i) {
+          return point[key] - points[i][key];
+        });
+        var slopes = points.map(function (_, i) {
+          if (!i) return steps[0];
+          if (i === steps.length) return steps[i - 1];
+          var before = steps[i - 1],
+            after = steps[i];
+          return before * after > 0
+            ? (2 * before * after) / (before + after)
+            : 0;
+        });
+        return points
+          .slice(1)
+          .map(function (point, i) {
+            var start = points[i],
+              dx = (point.x - start.x) / 3;
+            return (
+              "C" +
+              [
+                start.x + dx,
+                start[key] + slopes[i] / 3,
+                point.x - dx,
+                point[key] - slopes[i + 1] / 3,
+                point.x,
+                point[key],
+              ]
+                .map(function (n) {
+                  return n.toFixed(1);
+                })
+                .join(" ")
+            );
+          })
+          .join(" ");
+      }
+
+      var lastMaxTxt = "",
+        lastMidTxt = "",
+        lastCapTxt = "",
+        lastStartTxt = "";
+      function tickChart() {
+        if (!root.isConnected) return;
+        if (!rtPaused && !document.hidden && rtHistory.length) {
+          var rightSec = Math.min(
+            Date.now() / 1000 - 1.0,
+            rtHistory[rtHistory.length - 1].time,
+          ),
+            leftSec = rightSec - 59;
+          var targetMax = 125000;
+          for (var i = 0; i < rtHistory.length; i++) {
+            var p = rtHistory[i];
+            if (p.time >= leftSec - 2) {
+              if (p.rx > targetMax) targetMax = p.rx;
+              if (p.tx > targetMax) targetMax = p.tx;
+            }
+          }
+          displayMax += (targetMax - displayMax) * 0.12;
+          if (Math.abs(targetMax - displayMax) < 100) displayMax = targetMax;
+
+          var segments = [];
+          for (var i = 0; i < rtHistory.length; i++) {
+            var p = rtHistory[i];
+            if (i + 1 < rtHistory.length && rtHistory[i + 1].time < leftSec - 2)
+              continue;
+            if (!segments.length || p.time - prevTime > 30) segments.push([]);
+            var prevTime = p.time;
+            segments[segments.length - 1].push({
+              x: ((p.time - leftSec) / 59) * 720,
+              rx: 165 - (p.rx / displayMax) * 135,
+              tx: 165 - (p.tx / displayMax) * 135,
+            });
+          }
+          var rxLines = [],
+            txLines = [],
+            fills = [];
+          for (var s = 0; s < segments.length; s++) {
+            var pts = segments[s];
+            if (!pts.length) continue;
+            var f = pts[0],
+              l = pts[pts.length - 1];
+            var rxP = curvePath(pts, "rx"),
+              txP = curvePath(pts, "tx");
+            rxLines.push("M" + f.x.toFixed(1) + " " + f.rx.toFixed(1) + rxP);
+            txLines.push("M" + f.x.toFixed(1) + " " + f.tx.toFixed(1) + txP);
+            if (pts.length > 1)
+              fills.push(
+                "M" +
+                  f.x.toFixed(1) +
+                  " 165L" +
+                  f.x.toFixed(1) +
+                  " " +
+                  f.rx.toFixed(1) +
+                  rxP +
+                  "L" +
+                  l.x.toFixed(1) +
+                  " 165Z",
+              );
+          }
+          rxArea.setAttribute("d", fills.join(" "));
+          rxLine.setAttribute("d", rxLines.join(" "));
+          txLine.setAttribute("d", txLines.join(" "));
+
+          var maxMbps = ((displayMax * 8) / 1e6).toFixed(1),
+            midMbps = ((displayMax * 4) / 1e6).toFixed(1),
+            capTxt = "刻度上限 " + maxMbps + " Mbps",
+            startTxt = new Date(rtHistory[0].time * 1000).toLocaleTimeString(
+              "zh-CN",
+              { hour12: false },
+            );
+          if (maxMbps !== lastMaxTxt) {
+            yMaxEl.textContent = maxMbps;
+            lastMaxTxt = maxMbps;
+          }
+          if (midMbps !== lastMidTxt) {
+            yMidEl.textContent = midMbps;
+            lastMidTxt = midMbps;
+          }
+          if (capTxt !== lastCapTxt) {
+            capLabelEl.textContent = capTxt;
+            lastCapTxt = capTxt;
+          }
+          if (startTxt !== lastStartTxt) {
+            startTimeEl.textContent = startTxt;
+            lastStartTxt = startTxt;
+          }
+          if (chartHover != null) showSample(chartHover);
+        }
+        window.requestAnimationFrame(tickChart);
+      }
+
+      function sampleTraffic() {
+        if (
+          rtPaused ||
+          rtBusy ||
+          document.hidden ||
+          !root.isConnected ||
+          !selected
+        )
+          return;
+        rtBusy = true;
+        var id = selected;
+        safe(current(id))
+          .then(function (cur) {
+            if (
+              !cur ||
+              id !== selected ||
+              !root.isConnected ||
+              !cur.config ||
+              !cur.config.enabled ||
+              cur.stale ||
+              cur.rx_rate == null
+            )
+              return;
+            var rx = Number(cur.rx_rate) || 0,
+              tx = Number(cur.tx_rate) || 0;
+            var now = Date.now() / 1000;
+            rtHistory.push({ time: now, rx: rx, tx: tx });
+            while (
+              rtHistory.length > 2 &&
+              (rtHistory.length > 70 || rtHistory[1].time < now - 65)
+            )
+              rtHistory.shift();
+            try {
+              sessionStorage.setItem(
+                "shadcn.cpe.rt." + id,
+                JSON.stringify(rtHistory),
+              );
+            } catch (e) {}
+            rxVal.textContent = ((rx * 8) / 1e6).toFixed(2);
+            txVal.textContent = ((tx * 8) / 1e6).toFixed(2);
+          })
+          .finally(function () {
+            rtBusy = false;
+          });
+      }
+
+      var started = false;
+      return {
+        card: cardEl,
+        rxVal: rxVal,
+        txVal: txVal,
+        ifaceVal: ifaceVal,
+        start: function () {
+          if (started) return;
+          started = true;
+          sampleTraffic();
+          window.requestAnimationFrame(tickChart);
+          window.setInterval(sampleTraffic, 1000);
+        },
+      };
+    }
+    var liveSpeed = createLiveSpeed();
     function readModem(id) {
       if (!id) return Promise.resolve([null, null, null]);
       if (
@@ -1069,287 +1488,35 @@ return view.extend({
         ]),
         E("div", { class: "cpe-controls" }, [stamp, select]),
       ]);
-      var speed = card(
-        "实时流量",
-        [
-          E("div", { class: "cpe-speeds" }, [
-            metric(
-              "↓ 下载",
-              rx == null ? "—" : ((rx * 8) / 1e6).toFixed(2),
-              "Mbps",
-            ),
-            metric(
-              "↑ 上传",
-              tx == null ? "—" : ((tx * 8) / 1e6).toFixed(2),
-              "Mbps",
-            ),
-            metric("监测接口", interfaceName || "—", "最近 60 个采样点"),
-          ]),
-        ],
-        "cpe-traffic",
-      );
-      var ns = "http://www.w3.org/2000/svg",
-        svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("viewBox", "0 0 720 170");
-      svg.setAttribute("role", "img");
-      svg.setAttribute(
-        "aria-label",
-        "蜂窝接口实时速率：下载为蓝色实线，上传为橙色虚线",
-      );
-      [30, 75, 120, 165].forEach(function (y) {
-        var l = document.createElementNS(ns, "path");
-        l.setAttribute("d", "M0 " + y + "H720");
-        l.setAttribute("class", "cpe-gridline");
-        svg.appendChild(l);
-      });
-      var max = Math.max.apply(
-        null,
-        history
-          .map(function (p) {
-            return Math.max(p.rx, p.tx);
-          })
-          .concat([125000]),
-      );
-      // Split at missing samples so neither the line nor the fill bridges a gap.
-      var segments = [];
-      history.forEach(function (point, index) {
-        if (!index || point.time - history[index - 1].time > 30)
-          segments.push([]);
-        segments[segments.length - 1].push({
-          x: ((60 - history.length + index) * 720) / 59,
-          rx: 160 - (point.rx / max) * 140,
-          tx: 160 - (point.tx / max) * 140,
-        });
-      });
-
-      function curve(points, key) {
-        var steps = points.slice(1).map(function (point, i) {
-          return point[key] - points[i][key];
-        });
-        // Harmonic-mean tangents keep each curve between its samples.
-        var slopes = points.map(function (_, i) {
-          if (!i) return steps[0];
-          if (i === steps.length) return steps[i - 1];
-          var before = steps[i - 1],
-            after = steps[i];
-          return before * after > 0
-            ? (2 * before * after) / (before + after)
-            : 0;
-        });
-        return points
-          .slice(1)
-          .map(function (point, i) {
-            var start = points[i],
-              dx = (point.x - start.x) / 3;
-            return (
-              "C" +
-              [
-                start.x + dx,
-                start[key] + slopes[i] / 3,
-                point.x - dx,
-                point[key] - slopes[i + 1] / 3,
-                point.x,
-                point[key],
-              ]
-                .map(function (n) {
-                  return n.toFixed(1);
-                })
-                .join(" ")
-            );
-          })
-          .join(" ");
-      }
-
-      ["rx", "tx"].forEach(function (key) {
-        var lines = [],
-          fills = [];
-        segments.forEach(function (points) {
-          var first = points[0],
-            last = points[points.length - 1];
-          var start = first.x.toFixed(1) + " " + first[key].toFixed(1);
-          var path = curve(points, key);
-          lines.push("M" + start + path);
-          if (points.length > 1)
-            fills.push(
-              "M" +
-                first.x.toFixed(1) +
-                " 160L" +
-                start +
-                path +
-                "L" +
-                last.x.toFixed(1) +
-                " 160Z",
-            );
-        });
-        if (key === "rx" && fills.length) {
-          var area = document.createElementNS(ns, "path");
-          area.setAttribute("d", fills.join(" "));
-          area.setAttribute("class", "cpe-chart-area");
-          svg.appendChild(area);
-        }
-        var line = document.createElementNS(ns, "path");
-        line.setAttribute("d", lines.join(" "));
-        line.setAttribute("stroke-linecap", "round");
-        line.setAttribute("stroke-linejoin", "round");
-        line.setAttribute("class", "cpe-line " + key);
-        svg.appendChild(line);
-      });
-      svg.setAttribute("preserveAspectRatio", "none");
-      svg.setAttribute("tabindex", "0");
-      svg.setAttribute(
-        "aria-label",
-        "实时速率曲线，悬停或使用左右方向键查看采样时间与速率",
-      );
-      var chart = E("div", { class: "cpe-chart" });
-      var tooltip = E("div", {
-        class: "cpe-chart-tooltip",
-        hidden: true,
-        role: "status",
-      });
-      var guide = document.createElementNS(ns, "path");
-      guide.setAttribute("class", "cpe-chart-guide");
-      guide.style.display = "none";
-      svg.appendChild(guide);
-      var markers = ["rx", "tx"].map(function (key) {
-        var dot = document.createElementNS(ns, "circle");
-        dot.setAttribute("class", "cpe-chart-marker " + key);
-        dot.setAttribute("r", "3");
-        dot.style.display = "none";
-        svg.appendChild(dot);
-        return dot;
-      });
-      function hideTooltip() {
-        chartHover = null;
-        tooltip.hidden = true;
-        guide.style.display = "none";
-        markers.forEach(function (dot) {
-          dot.style.display = "none";
-        });
-      }
-      function showSample(fraction) {
-        if (!history.length) return;
-        var slot = Math.max(0, Math.min(59, fraction * 59)),
-          start = 60 - history.length;
-        if (slot < start - 0.5) {
-          hideTooltip();
-          return;
-        }
-        var index = Math.max(
-            0,
-            Math.min(history.length - 1, Math.round(slot - start)),
-          ),
-          point = history[index];
-        var x = ((start + index) * 720) / 59;
-        chartHover = fraction;
-        guide.setAttribute("d", "M" + x + " 0V170");
-        guide.style.display = "";
-        markers.forEach(function (dot, i) {
-          dot.setAttribute("cx", String(x));
-          dot.setAttribute(
-            "cy",
-            String(160 - (point[i ? "tx" : "rx"] / max) * 140),
+      if (rtModem !== id || !rtHistory.length) {
+        rtModem = id;
+        var nowSec = Date.now() / 1000,
+          cached = null;
+        try {
+          cached = JSON.parse(
+            sessionStorage.getItem("shadcn.cpe.rt." + id) || "null",
           );
-          dot.style.display = "";
-        });
-        tooltip.replaceChildren(
-          E(
-            "strong",
-            {},
-            new Date(point.time * 1000).toLocaleTimeString("zh-CN", {
-              hour12: false,
-            }),
-          ),
-          E(
-            "div",
-            { class: "cpe-tooltip-rx" },
-            "↓ 下载 " + ((point.rx * 8) / 1e6).toFixed(2) + " Mbps",
-          ),
-          E(
-            "div",
-            { class: "cpe-tooltip-tx" },
-            "↑ 上传 " + ((point.tx * 8) / 1e6).toFixed(2) + " Mbps",
-          ),
-        );
-        tooltip.hidden = false;
-        var width = chart.getBoundingClientRect().width;
-        var plotRect = svg.getBoundingClientRect(),
-          chartRect = chart.getBoundingClientRect();
-        tooltip.style.left =
-          Math.max(
-            0,
-            Math.min(
-              width - tooltip.offsetWidth,
-              plotRect.left -
-                chartRect.left +
-                (x / 720) * plotRect.width -
-                tooltip.offsetWidth / 2,
-            ),
-          ) + "px";
+        } catch (e) {}
+        if (Array.isArray(cached) && cached.length) {
+          rtHistory = cached.filter(function (p) {
+            return p && p.time >= nowSec - 65;
+          });
+        }
+        if (!rtHistory.length && history.length) {
+          var offset = nowSec - history[history.length - 1].time;
+          rtHistory = history
+            .map(function (p) {
+              return { time: p.time + offset, rx: p.rx, tx: p.tx };
+            })
+            .filter(function (p) {
+              return p.time >= nowSec - 65;
+            });
+        }
       }
-      function pointAt(event) {
-        var rect = svg.getBoundingClientRect();
-        if (rect.width) showSample((event.clientX - rect.left) / rect.width);
-      }
-      svg.addEventListener("pointermove", pointAt);
-      svg.addEventListener("pointerdown", pointAt);
-      svg.addEventListener("pointerleave", function (event) {
-        if (svg.isConnected && event.pointerType !== "touch") hideTooltip();
-      });
-      svg.addEventListener("keydown", function (event) {
-        if (!history.length) return;
-        var index =
-          chartHover == null
-            ? history.length - 1
-            : Math.round(chartHover * 59 - (60 - history.length));
-        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-          event.preventDefault();
-          index = Math.max(
-            0,
-            Math.min(
-              history.length - 1,
-              index + (event.key === "ArrowLeft" ? -1 : 1),
-            ),
-          );
-          showSample((60 - history.length + index) / 59);
-        } else if (event.key === "Escape") hideTooltip();
-      });
-      svg.addEventListener("blur", function () {
-        if (svg.isConnected) hideTooltip();
-      });
-      chart.append(
-        E("div", { class: "cpe-chart-axis", "aria-hidden": "true" }, [
-          E("span", {}, ((max * 8) / 1e6).toFixed(1)),
-          E("span", {}, ((max * 4) / 1e6).toFixed(1)),
-          E("span", {}, "0"),
-        ]),
-        svg,
-        tooltip,
-      );
-      speed.appendChild(chart);
-      speed.appendChild(
-        E("div", { class: "cpe-time-axis" }, [
-          E(
-            "span",
-            {},
-            history.length
-              ? new Date(history[0].time * 1000).toLocaleTimeString("zh-CN", {
-                  hour12: false,
-                })
-              : "等待采样",
-          ),
-          E("span", {}, "现在"),
-        ]),
-      );
-      speed.appendChild(
-        E("div", { class: "cpe-chart-caption" }, [
-          E("span", {}, [
-            E("span", { class: "cpe-rx-label" }, "↓ 下载"),
-            " / ",
-            E("span", { class: "cpe-tx-label" }, "↑ 上传"),
-          ]),
-          E("span", {}, "刻度上限 " + ((max * 8) / 1e6).toFixed(1) + " Mbps"),
-        ]),
-      );
+      if (rx != null) liveSpeed.rxVal.textContent = ((rx * 8) / 1e6).toFixed(2);
+      if (tx != null) liveSpeed.txVal.textContent = ((tx * 8) / 1e6).toFixed(2);
+      liveSpeed.ifaceVal.textContent = interfaceName || "—";
+      var speed = liveSpeed.card;
       var signals = card(
         "蜂窝信号",
         [
@@ -1621,6 +1788,7 @@ return view.extend({
       refresh();
     }, 0);
     poll.add(refresh, 3);
+    liveSpeed.start();
     return root;
   },
   handleSaveApply: null,
