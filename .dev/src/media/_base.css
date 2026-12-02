@@ -39,6 +39,10 @@
   }
 }
 
+:root {
+  --font-sans: "MiSans-VF", "Inter Variable", system-ui, -apple-system, sans-serif;
+}
+
 html {
   @apply bg-background text-foreground font-sans text-sm;
 
