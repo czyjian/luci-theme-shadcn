@@ -59,6 +59,144 @@ function mergeHistory(previous, samples, now) {
     })
     .slice(-60);
 }
+// Merge real browser and router samples; navigation must not create gaps.
+function mergeRealtimeHistory(previous, samples, now) {
+  var points = new Map();
+  (previous || []).concat(samples || []).forEach(function (p) {
+    if (
+      !p ||
+      !Number.isFinite(p.time) ||
+      p.time < now - 3600 ||
+      p.time > now + 5 ||
+      !Number.isFinite(p.rx) ||
+      !Number.isFinite(p.tx) ||
+      p.rx < 0 ||
+      p.tx < 0
+    )
+      return;
+    var key = Math.floor(p.time),
+      old = points.get(key);
+    if (!old || p.time >= old.time)
+      points.set(key, { time: p.time, rx: p.rx, tx: p.tx });
+  });
+  var sorted = Array.from(points.values()).sort(function (a, b) {
+    return a.time - b.time;
+  });
+  // Retain two predecessors for the boundary segment and its curve tangent.
+  while (sorted.length > 2 && sorted[2].time < now - 65) sorted.shift();
+  if (!sorted.length || sorted[sorted.length - 1].time < now - 65) return [];
+  while (
+    sorted.length > 1 &&
+    sorted[0].time < now - 65 &&
+    sorted[1].time - sorted[0].time > 30
+  )
+    sorted.shift();
+  return sorted.slice(-72);
+}
+// Clip real samples to the visible range, including exact boundary intersections.
+function chartViewport(points, now, frozenRight) {
+  if (!points.length) return null;
+  var right = Math.max(
+    points[0].time,
+    Math.min(
+      frozenRight == null ? now - 2 : frozenRight,
+      points[points.length - 1].time,
+    ),
+  );
+  var left = Math.max(points[0].time, right - 59),
+    span = Math.max(1, right - left);
+  var groups = [];
+  points.forEach(function (p, i) {
+    if (!i || p.time - points[i - 1].time > 30) groups.push([]);
+    groups[groups.length - 1].push(p);
+  });
+  function interpolate(a, b, time) {
+    var f = (time - a.time) / (b.time - a.time);
+    return {
+      time: time,
+      rx: a.rx + (b.rx - a.rx) * f,
+      tx: a.tx + (b.tx - a.tx) * f,
+    };
+  }
+  var segments = [];
+  groups.forEach(function (group) {
+    var clipped = [];
+    group.forEach(function (p, i) {
+      var previous = group[i - 1];
+      if (previous && previous.time < left && p.time > left)
+        clipped.push(interpolate(previous, p, left));
+      if (p.time >= left && p.time <= right) clipped.push(p);
+      if (previous && previous.time < right && p.time > right)
+        clipped.push(interpolate(previous, p, right));
+    });
+    if (clipped.length) segments.push(clipped);
+  });
+  var curveSegments = groups.filter(function (group) {
+    return group[0].time <= right && group[group.length - 1].time >= left;
+  });
+  return {
+    left: left,
+    right: right,
+    span: span,
+    segments: segments,
+    curveSegments: curveSegments,
+  };
+}
+function curvePath(points, key) {
+  if (points.length < 2) return "";
+  var steps = points.slice(1).map(function (point, i) {
+    return (point[key] - points[i][key]) / (point.x - points[i].x);
+  });
+  var slopes = points.map(function (_, i) {
+    if (!i) return steps[0];
+    if (i === steps.length) return steps[i - 1];
+    var before = steps[i - 1],
+      after = steps[i];
+    return before * after > 0 ? (2 * before * after) / (before + after) : 0;
+  });
+  return points
+    .slice(1)
+    .map(function (point, i) {
+      var start = points[i],
+        dx = (point.x - start.x) / 3;
+      return (
+        "C" +
+        [
+          start.x + dx,
+          start[key] + slopes[i] * dx,
+          point.x - dx,
+          point[key] - slopes[i + 1] * dx,
+          point.x,
+          point[key],
+        ]
+          .map(function (n) {
+            return n.toFixed(1);
+          })
+          .join(" ")
+      );
+    })
+    .join(" ");
+}
+function nextChartScale(current, target, elapsed) {
+  var dt = Math.max(0, Math.min(100, elapsed));
+  var duration = target > current ? 200 : 1200;
+  return current + (target - current) * (1 - Math.exp(-dt / duration));
+}
+// Keep the animated SVG mounted while slower dashboard cards refresh.
+function replaceLiveCards(container, previous, hero, stats, speed, signals) {
+  if (!previous) {
+    container.append(
+      hero,
+      stats,
+      E("div", { class: "cpe-main-grid" }, [speed, signals]),
+    );
+  } else {
+    previous.hero.replaceWith(hero);
+    previous.stats.replaceWith(stats);
+    previous.signals.replaceWith(signals);
+  }
+  return { hero: hero, stats: stats, signals: signals };
+}
 function safe(p) {
   return p.catch(function () {
     return null;
@@ -708,7 +846,9 @@ function icon(name) {
     phone: ["M7 2h10v20H7zM11 18h2"],
     sms: ["M21 11.5a8.5 8.5 0 0 1-8.5 8.5H3l2.5-5A8.5 8.5 0 1 1 21 11.5Z"],
     network: ["M12 2v20M2 12h20M5 5c5 4 9 4 14 0M5 19c5-4 9-4 14 0"],
-    external: ["M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
+    external: [
+      "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
+    ],
     arrowUp: ["M12 19V5", "M5 12l7-7 7 7"],
     pause: ["M6 4h4v16H6z", "M14 4h4v16h-4z"],
     play: ["M6 4l13 8-13 8V4z"],
@@ -874,7 +1014,9 @@ return view.extend({
       var guide = document.createElementNS(ns, "path");
       guide.setAttribute("class", "cpe-chart-guide");
       guide.style.display = "none";
-      svg.append(rxArea, txArea, rxLine, txLine, guide);
+      var plot = document.createElementNS(ns, "g");
+      plot.append(rxArea, txArea, rxLine, txLine);
+      svg.append(plot, guide);
       var markers = ["rx", "tx"].map(function (key) {
         var dot = document.createElementNS(ns, "circle");
         dot.setAttribute("class", "cpe-chart-marker " + key);
@@ -903,30 +1045,33 @@ return view.extend({
         });
       }
       function showSample(fraction) {
-        if (!rtHistory.length) return;
-        var rightSec =
-            rtPaused && pausedRightSec != null
-              ? pausedRightSec
-              : Math.min(
-                  Date.now() / 1000 - 1.0,
-                  rtHistory[rtHistory.length - 1].time,
-                ),
-          leftSec = rightSec - 59,
-          targetSec = leftSec + Math.max(0, Math.min(1, fraction)) * 59;
+        var samples = rtPaused && pausedHistory ? pausedHistory : rtHistory;
+        var viewport = chartViewport(
+          samples,
+          Date.now() / 1000,
+          rtPaused ? pausedRightSec : null,
+        );
+        if (!viewport) return;
+        var leftSec = viewport.left,
+          targetSec =
+            leftSec + Math.max(0, Math.min(1, fraction)) * viewport.span;
         var best = null,
           bestDist = Infinity;
-        for (var i = 0; i < rtHistory.length; i++) {
-          var d = Math.abs(rtHistory[i].time - targetSec);
+        for (var i = 0; i < samples.length; i++) {
+          var d = Math.abs(samples[i].time - targetSec);
           if (d < bestDist) {
             bestDist = d;
-            best = rtHistory[i];
+            best = samples[i];
           }
         }
         if (!best || bestDist > 3) {
           hideTooltip();
           return;
         }
-        var x = ((best.time - leftSec) / 59) * 720;
+        var x = Math.max(
+          0,
+          Math.min(720, ((best.time - leftSec) / viewport.span) * 720),
+        );
         chartHover = fraction;
         guide.setAttribute("d", "M" + x.toFixed(1) + " 0V170");
         guide.style.display = "";
@@ -1017,7 +1162,8 @@ return view.extend({
       );
 
       var rtPaused = false,
-        pausedRightSec = null;
+        pausedRightSec = null,
+        pausedHistory = null;
       var switchLabel = E("span", {}, "实时");
       var pauseBtn = E(
         "button",
@@ -1041,70 +1187,48 @@ return view.extend({
         pauseBtn.setAttribute("aria-checked", rtPaused ? "false" : "true");
         switchLabel.textContent = rtPaused ? "暂停" : "实时";
         if (rtPaused) {
+          pausedHistory = rtHistory.slice();
           pausedRightSec = rtHistory.length
             ? Math.min(
-                Date.now() / 1000 - 1.0,
+                Date.now() / 1000 - 2.0,
                 rtHistory[rtHistory.length - 1].time,
               )
             : null;
           pauseBtn.title = "继续实时流量";
         } else {
           pausedRightSec = null;
+          pausedHistory = null;
           pauseBtn.title = "暂停实时流量";
-          sampleTraffic();
+          restoreTrafficHistory().finally(sampleTraffic);
         }
       });
       cardEl.querySelector(".cpe-card-heading").appendChild(pauseBtn);
 
-      function curvePath(points, key) {
-        var steps = points.slice(1).map(function (point, i) {
-          return point[key] - points[i][key];
-        });
-        var slopes = points.map(function (_, i) {
-          if (!i) return steps[0];
-          if (i === steps.length) return steps[i - 1];
-          var before = steps[i - 1],
-            after = steps[i];
-          return before * after > 0
-            ? (2 * before * after) / (before + after)
-            : 0;
-        });
-        return points
-          .slice(1)
-          .map(function (point, i) {
-            var start = points[i],
-              dx = (point.x - start.x) / 3;
-            return (
-              "C" +
-              [
-                start.x + dx,
-                start[key] + slopes[i] / 3,
-                point.x - dx,
-                point[key] - slopes[i + 1] / 3,
-                point.x,
-                point[key],
-              ]
-                .map(function (n) {
-                  return n.toFixed(1);
-                })
-                .join(" ")
-            );
-          })
-          .join(" ");
-      }
-
       var lastMaxTxt = "",
         lastMidTxt = "",
         lastCapTxt = "",
-        lastStartTxt = "";
+        lastStartTxt = "",
+        lastFrameTime = null;
+      var geometryHistory = null,
+        geometryGroups = "",
+        pathOrigin = 0,
+        pathSpan = 59,
+        pathMax = 125000;
+      var timeFormat = new Intl.DateTimeFormat("zh-CN", {
+        hour12: false,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+      });
+      var lastStartSecond = null;
       function tickChart() {
-        if (!root.isConnected) return;
+        if (!root.isConnected) {
+          stop();
+          return;
+        }
         if (!rtPaused && !document.hidden && rtHistory.length) {
-          var rightSec = Math.min(
-            Date.now() / 1000 - 1.0,
-            rtHistory[rtHistory.length - 1].time,
-          ),
-            leftSec = rightSec - 59;
+          var viewport = chartViewport(rtHistory, Date.now() / 1000);
+          var leftSec = viewport.left;
           var targetMax = 125000;
           for (var i = 0; i < rtHistory.length; i++) {
             var p = rtHistory[i];
@@ -1113,74 +1237,106 @@ return view.extend({
               if (p.tx > targetMax) targetMax = p.tx;
             }
           }
-          displayMax += (targetMax - displayMax) * 0.12;
-          if (Math.abs(targetMax - displayMax) < 100) displayMax = targetMax;
+          var frameTime = Date.now();
+          displayMax =
+            lastFrameTime == null
+              ? targetMax
+              : nextChartScale(
+                  displayMax,
+                  targetMax,
+                  frameTime - lastFrameTime,
+                );
+          lastFrameTime = frameTime;
 
-          var segments = [];
-          for (var i = 0; i < rtHistory.length; i++) {
-            var p = rtHistory[i];
-            if (i + 1 < rtHistory.length && rtHistory[i + 1].time < leftSec - 2)
-              continue;
-            if (!segments.length || p.time - prevTime > 30) segments.push([]);
-            var prevTime = p.time;
-            segments[segments.length - 1].push({
-              x: ((p.time - leftSec) / 59) * 720,
-              rx: 165 - (p.rx / displayMax) * 135,
-              tx: 165 - (p.tx / displayMax) * 135,
+          var groupKey = viewport.curveSegments
+            .map(function (g) {
+              return g[0].time;
+            })
+            .join(",");
+          if (geometryHistory !== rtHistory || geometryGroups !== groupKey) {
+            geometryHistory = rtHistory;
+            geometryGroups = groupKey;
+            pathOrigin = leftSec;
+            pathSpan = viewport.span;
+            pathMax = displayMax;
+            var segments = viewport.curveSegments.map(function (group) {
+              return group.map(function (p) {
+                return {
+                  x: ((p.time - pathOrigin) / pathSpan) * 720,
+                  rx: 165 - (p.rx / pathMax) * 135,
+                  tx: 165 - (p.tx / pathMax) * 135,
+                };
+              });
             });
-          }
-          var rxLines = [],
-            txLines = [],
-            fills = [],
-            txFills = [];
-          for (var s = 0; s < segments.length; s++) {
-            var pts = segments[s];
-            if (!pts.length) continue;
-            var f = pts[0],
-              l = pts[pts.length - 1];
-            var rxP = curvePath(pts, "rx"),
-              txP = curvePath(pts, "tx");
-            rxLines.push("M" + f.x.toFixed(1) + " " + f.rx.toFixed(1) + rxP);
-            txLines.push("M" + f.x.toFixed(1) + " " + f.tx.toFixed(1) + txP);
-            if (pts.length > 1) {
-              fills.push(
-                "M" +
-                  f.x.toFixed(1) +
-                  " 165L" +
-                  f.x.toFixed(1) +
-                  " " +
-                  f.rx.toFixed(1) +
-                  rxP +
-                  "L" +
-                  l.x.toFixed(1) +
-                  " 165Z",
-              );
-              txFills.push(
-                "M" +
-                  f.x.toFixed(1) +
-                  " 165L" +
-                  f.x.toFixed(1) +
-                  " " +
-                  f.tx.toFixed(1) +
-                  txP +
-                  "L" +
-                  l.x.toFixed(1) +
-                  " 165Z",
-              );
+            var rxLines = [],
+              txLines = [],
+              fills = [],
+              txFills = [];
+            for (var s = 0; s < segments.length; s++) {
+              var pts = segments[s];
+              if (!pts.length) continue;
+              var f = pts[0],
+                l = pts[pts.length - 1];
+              var rxP = curvePath(pts, "rx"),
+                txP = curvePath(pts, "tx");
+              rxLines.push("M" + f.x.toFixed(1) + " " + f.rx.toFixed(1) + rxP);
+              txLines.push("M" + f.x.toFixed(1) + " " + f.tx.toFixed(1) + txP);
+              if (pts.length > 1) {
+                fills.push(
+                  "M" +
+                    f.x.toFixed(1) +
+                    " 165L" +
+                    f.x.toFixed(1) +
+                    " " +
+                    f.rx.toFixed(1) +
+                    rxP +
+                    "L" +
+                    l.x.toFixed(1) +
+                    " 165Z",
+                );
+                txFills.push(
+                  "M" +
+                    f.x.toFixed(1) +
+                    " 165L" +
+                    f.x.toFixed(1) +
+                    " " +
+                    f.tx.toFixed(1) +
+                    txP +
+                    "L" +
+                    l.x.toFixed(1) +
+                    " 165Z",
+                );
+              }
             }
+            rxArea.setAttribute("d", fills.join(" "));
+            txArea.setAttribute("d", txFills.join(" "));
+            rxLine.setAttribute("d", rxLines.join(" "));
+            txLine.setAttribute("d", txLines.join(" "));
           }
-          rxArea.setAttribute("d", fills.join(" "));
-          txArea.setAttribute("d", txFills.join(" "));
-          rxLine.setAttribute("d", rxLines.join(" "));
-          txLine.setAttribute("d", txLines.join(" "));
+          var scaleX = pathSpan / viewport.span,
+            scaleY = pathMax / displayMax;
+          plot.setAttribute(
+            "transform",
+            "translate(" +
+              (((pathOrigin - leftSec) / viewport.span) * 720).toFixed(3) +
+              " " +
+              (165 * (1 - scaleY)).toFixed(3) +
+              ") scale(" +
+              scaleX.toFixed(6) +
+              " " +
+              scaleY.toFixed(6) +
+              ")",
+          );
 
           var maxMbps = ((displayMax * 8) / 1e6).toFixed(1),
             midMbps = ((displayMax * 4) / 1e6).toFixed(1),
             capTxt = "刻度上限 " + maxMbps + " Mbps",
-            startTxt = new Date(rtHistory[0].time * 1000).toLocaleTimeString(
-              "zh-CN",
-              { hour12: false },
-            );
+            startSecond = Math.floor(leftSec),
+            startTxt =
+              startSecond === lastStartSecond
+                ? lastStartTxt
+                : timeFormat.format(new Date(startSecond * 1000));
+          lastStartSecond = startSecond;
           if (maxMbps !== lastMaxTxt) {
             yMaxEl.textContent = maxMbps;
             lastMaxTxt = maxMbps;
@@ -1199,24 +1355,30 @@ return view.extend({
           }
           if (chartHover != null) showSample(chartHover);
         }
-        window.requestAnimationFrame(tickChart);
+        frame = window.requestAnimationFrame(tickChart);
       }
 
       function sampleTraffic() {
+        if (!root.isConnected) {
+          stop();
+          return;
+        }
         if (
           rtPaused ||
-          rtBusy ||
+          rtBusy === generation + 1 ||
           document.hidden ||
           !root.isConnected ||
           !selected
         )
           return;
-        rtBusy = true;
-        var id = selected;
+        var id = selected,
+          ticket = generation;
+        rtBusy = ticket + 1;
         safe(current(id))
           .then(function (cur) {
             if (
               !cur ||
+              ticket !== generation ||
               id !== selected ||
               !root.isConnected ||
               !cur.config ||
@@ -1228,12 +1390,11 @@ return view.extend({
             var rx = Number(cur.rx_rate) || 0,
               tx = Number(cur.tx_rate) || 0;
             var now = Date.now() / 1000;
-            rtHistory.push({ time: now, rx: rx, tx: tx });
-            while (
-              rtHistory.length > 2 &&
-              (rtHistory.length > 70 || rtHistory[1].time < now - 65)
-            )
-              rtHistory.shift();
+            rtHistory = mergeRealtimeHistory(
+              rtHistory,
+              [{ time: now, rx: rx, tx: tx }],
+              now,
+            );
             try {
               sessionStorage.setItem(
                 "shadcn.cpe.rt." + id,
@@ -1244,22 +1405,95 @@ return view.extend({
             txVal.textContent = ((tx * 8) / 1e6).toFixed(2);
           })
           .finally(function () {
-            rtBusy = false;
+            if (rtBusy === ticket + 1) rtBusy = false;
           });
       }
 
-      var started = false;
+      var started = false,
+        timer = null,
+        frame = null,
+        restoring = null;
+      function restoreTrafficHistory() {
+        if (restoring) return restoring;
+        if (!selected || !root.isConnected || rtPaused)
+          return Promise.resolve();
+        var id = selected,
+          ticket = generation;
+        restoring = safe(trafficHistory(id))
+          .then(function (snapshot) {
+            if (
+              ticket !== generation ||
+              id !== selected ||
+              !root.isConnected ||
+              !snapshot ||
+              snapshot.stale ||
+              rtPaused
+            )
+              return;
+            rtHistory = mergeRealtimeHistory(
+              rtHistory,
+              snapshot.live,
+              Date.now() / 1000,
+            );
+          })
+          .finally(function () {
+            restoring = null;
+          });
+        return restoring;
+      }
+      function onVisibilityChange() {
+        if (!root.isConnected) {
+          stop();
+          return;
+        }
+        if (!document.hidden && !rtPaused)
+          restoreTrafficHistory().finally(sampleTraffic);
+      }
+      function stop() {
+        started = false;
+        window.clearInterval(timer);
+        window.cancelAnimationFrame(frame);
+        document.removeEventListener("visibilitychange", onVisibilityChange);
+      }
       return {
         card: cardEl,
         rxVal: rxVal,
         txVal: txVal,
         ifaceVal: ifaceVal,
+        paused: function () {
+          return rtPaused;
+        },
+        reset: function () {
+          rtPaused = false;
+          pausedHistory = null;
+          pausedRightSec = null;
+          pauseBtn.setAttribute("aria-checked", "true");
+          pauseBtn.title = "暂停实时流量";
+          switchLabel.textContent = "实时";
+          hideTooltip();
+          [rxArea, txArea, rxLine, txLine].forEach(function (path) {
+            path.setAttribute("d", "");
+          });
+          startTimeEl.textContent = "等待采样";
+          lastStartTxt = "";
+          lastFrameTime = null;
+          lastStartSecond = null;
+          geometryHistory = null;
+        },
         start: function () {
           if (started) return;
           started = true;
-          sampleTraffic();
-          window.requestAnimationFrame(tickChart);
-          window.setInterval(sampleTraffic, 1000);
+          // render() returns a detached root; do not sample or stop before mount.
+          frame = window.requestAnimationFrame(function () {
+            if (!root.isConnected) {
+              started = false;
+              return;
+            }
+            restoreTrafficHistory().finally(sampleTraffic);
+            tickChart();
+            timer = window.setInterval(sampleTraffic, 1000);
+            document.addEventListener("visibilitychange", onVisibilityChange);
+          });
         },
       };
     }
@@ -1287,6 +1521,7 @@ return view.extend({
     var root = E("div", { class: "cpe-dashboard" }),
       live = E("div"),
       stamp = E("span", { class: "cpe-muted" }, "正在读取设备…");
+    var liveNodes = null;
     var select = E(
       "select",
       { "aria-label": "选择蜂窝模组" },
@@ -1302,6 +1537,7 @@ return view.extend({
     );
     select.addEventListener("change", function () {
       selected = select.value;
+      liveSpeed.reset();
       history = [];
       chartHover = null;
       previous = null;
@@ -1317,7 +1553,10 @@ return view.extend({
       interfacesCard,
     ]);
     var copyrightNode = E("div", { class: "cpe-footer-copyright" });
-    copyrightNode.textContent = "Copyright © " + new Date().getFullYear() + " czyjian <czyjian@gmail.com>. All rights reserved.";
+    copyrightNode.textContent =
+      "Copyright © " +
+      new Date().getFullYear() +
+      " czyjian <czyjian@gmail.com>. All rights reserved.";
     root.append(
       live,
       lowerGrid,
@@ -1505,33 +1744,23 @@ return view.extend({
         ]),
         E("div", { class: "cpe-controls" }, [stamp, select]),
       ]);
-      if (rtModem !== id || !rtHistory.length) {
+      var nowSec = Date.now() / 1000;
+      if (rtModem !== id) {
         rtModem = id;
-        var nowSec = Date.now() / 1000,
-          cached = null;
+        rtHistory = [];
+        displayMax = 125000;
         try {
-          cached = JSON.parse(
+          var cached = JSON.parse(
             sessionStorage.getItem("shadcn.cpe.rt." + id) || "null",
           );
+          if (Array.isArray(cached)) rtHistory = cached;
         } catch (e) {}
-        if (Array.isArray(cached) && cached.length) {
-          rtHistory = cached.filter(function (p) {
-            return p && p.time >= nowSec - 90;
-          });
-        }
-        if (!rtHistory.length && history.length) {
-          var offset = nowSec - history[history.length - 1].time;
-          rtHistory = history
-            .map(function (p) {
-              return { time: p.time + offset, rx: p.rx, tx: p.tx };
-            })
-            .filter(function (p) {
-              return p.time >= nowSec - 65;
-            });
-        }
       }
-      if (rx != null) liveSpeed.rxVal.textContent = ((rx * 8) / 1e6).toFixed(2);
-      if (tx != null) liveSpeed.txVal.textContent = ((tx * 8) / 1e6).toFixed(2);
+      rtHistory = mergeRealtimeHistory(rtHistory, history, nowSec);
+      if (!liveSpeed.paused() && rx != null)
+        liveSpeed.rxVal.textContent = ((rx * 8) / 1e6).toFixed(2);
+      if (!liveSpeed.paused() && tx != null)
+        liveSpeed.txVal.textContent = ((tx * 8) / 1e6).toFixed(2);
       liveSpeed.ifaceVal.textContent = interfaceName || "—";
       var speed = liveSpeed.card;
       var signals = card(
@@ -1721,20 +1950,18 @@ return view.extend({
             connectedDevices ? String(connectedDevices.length) : "—",
           ),
         );
-      clients
-        .querySelector(".cpe-card-heading")
-        .appendChild(
-          E(
-            "a",
-            {
-              href: L.url("admin", "network", "dhcp"),
-              class: "cpe-manage",
-              title: "管理已连接设备",
-              "aria-label": "管理已连接设备",
-            },
-            icon("external"),
-          ),
-        );
+      clients.querySelector(".cpe-card-heading").appendChild(
+        E(
+          "a",
+          {
+            href: L.url("admin", "network", "dhcp"),
+            class: "cpe-manage",
+            title: "管理已连接设备",
+            "aria-label": "管理已连接设备",
+          },
+          icon("external"),
+        ),
+      );
       interfaces.querySelector(".cpe-card-heading").appendChild(
         E(
           "a",
@@ -1747,10 +1974,18 @@ return view.extend({
           icon("external"),
         ),
       );
-      live.replaceChildren(
+      live
+        .querySelectorAll(":scope > .alert-message")
+        .forEach(function (notice) {
+          notice.remove();
+        });
+      liveNodes = replaceLiveCards(
+        live,
+        liveNodes,
         hero,
         stats,
-        E("div", { class: "cpe-main-grid" }, [speed, signals]),
+        speed,
+        signals,
       );
       clientsCard.replaceWith(clients);
       interfacesCard.replaceWith(interfaces);
@@ -1773,6 +2008,7 @@ return view.extend({
             "暂时无法读取蜂窝信息，请检查 QModem 服务和访问权限。",
           ),
         );
+      if (root.isConnected) liveSpeed.start();
       if (loaded) {
         stamp.textContent =
           "更新于 " + new Date().toLocaleTimeString("zh-CN", { hour12: false });

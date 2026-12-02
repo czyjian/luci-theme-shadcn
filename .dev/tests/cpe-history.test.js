@@ -58,3 +58,57 @@ test("bad and expired samples are dropped and gaps are preserved", () => {
     { time: 9990, rx: 3, tx: 4 },
   ]);
 });
+
+const mergeRealtimeHistory = new Function(
+  "rpc",
+  source.slice(0, source.indexOf("return view.extend(")) +
+    "\nreturn mergeRealtimeHistory;",
+)({ declare: () => () => {} });
+
+test("returning to the panel fills browser-only gaps with real router samples", () => {
+  const cached = [
+    { time: 940.3, rx: 1, tx: 2 },
+    { time: 950.3, rx: 2, tx: 3 },
+  ];
+  const server = Array.from({ length: 7 }, (_, i) => ({
+    time: 940 + i * 10,
+    rx: i,
+    tx: i * 2,
+  }));
+  const points = mergeRealtimeHistory(cached, server, 1000);
+  assert.deepEqual(
+    points.map((p) => p.time),
+    [940.3, 950.3, 960, 970, 980, 990, 1000],
+  );
+  assert(points.every((p, i) => !i || p.time - points[i - 1].time <= 10));
+});
+
+test("restoring real-time data keeps timestamps and does not fabricate missing traffic", () => {
+  const points = mergeRealtimeHistory(
+    [{ time: 940, rx: 3, tx: 4 }],
+    [{ time: 999, rx: 5, tx: 6 }],
+    1000,
+  );
+  assert.deepEqual(points, [
+    { time: 940, rx: 3, tx: 4 },
+    { time: 999, rx: 5, tx: 6 },
+  ]);
+});
+
+test("restored real-time samples discard stale and corrupt cache values and keep the newest per second", () => {
+  const points = mergeRealtimeHistory(
+    [
+      null,
+      { time: 800, rx: 1, tx: 2 },
+      { time: 999.5, rx: 4, tx: 5 },
+      { time: 998, rx: NaN, tx: 1 },
+      { time: 997, rx: 1, tx: -1 },
+    ],
+    [
+      { time: 999, rx: 1, tx: 2 },
+      { time: 1006, rx: 1, tx: 2 },
+    ],
+    1000,
+  );
+  assert.deepEqual(points, [{ time: 999.5, rx: 4, tx: 5 }]);
+});
