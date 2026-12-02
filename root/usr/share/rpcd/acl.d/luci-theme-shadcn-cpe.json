@@ -21,6 +21,8 @@
       "uci": ["qmodem", "network", "wireless", "luci", "firewall"],
       "file": {
         "/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
+        "/proc/stat": ["read"],
+        "/proc/cpuinfo": ["read"],
         "/sbin/ip -j neigh show": ["exec"]
       }
     }

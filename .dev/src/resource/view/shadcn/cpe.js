@@ -197,6 +197,79 @@ function replaceLiveCards(container, previous, hero, stats, speed, signals) {
   }
   return { hero: hero, stats: stats, signals: signals };
 }
+function cpuDescription(text, statText) {
+  var blocks = String(text || "")
+      .trim()
+      .split(/\n\s*\n/),
+    cores = 0,
+    threads = 0,
+    model = "";
+  blocks.forEach(function (block) {
+    var fields = {};
+    block.split("\n").forEach(function (line) {
+      var index = line.indexOf(":");
+      if (index >= 0)
+        fields[line.slice(0, index).trim()] = line.slice(index + 1).trim();
+    });
+    if (/^\d+$/.test(fields.processor || "")) threads++;
+    model =
+      model || fields["model name"] || fields.Hardware || fields.Model || "";
+    cores = Math.max(cores, Number(fields["cpu cores"]) || 0);
+  });
+  // rpcd may truncate /proc/cpuinfo; per-CPU stat rows remain compact.
+  if (statText !== undefined)
+    threads = (String(statText || "").match(/^cpu[0-9]+\s/gm) || []).length;
+  model = model
+    .replace(/\(R\)|\(TM\)/gi, "")
+    .replace(/^\d+(?:st|nd|rd|th) Gen\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!model) return threads ? threads + " vCPU" : "CPU 参数未提供";
+  return (
+    model +
+    (cores
+      ? " · " + cores + "核" + (threads ? threads + "线程" : "")
+      : threads
+        ? " · " + threads + "线程"
+        : "")
+  );
+}
+function parseCpuStat(text) {
+  var line = String(text || "")
+    .split("\n")
+    .find(function (line) {
+      return /^cpu\s/.test(line);
+    });
+  if (!line) return null;
+  // guest and guest_nice are already included in user and nice.
+  var values = line.trim().split(/\s+/).slice(1, 9).map(Number);
+  if (
+    values.length < 4 ||
+    values.some(function (n) {
+      return !Number.isFinite(n) || n < 0;
+    })
+  )
+    return null;
+  return {
+    total: values.reduce(function (sum, n) {
+      return sum + n;
+    }, 0),
+    idle: values[3] + (values[4] || 0),
+  };
+}
+function cpuUsage(previous, current) {
+  if (
+    !previous ||
+    !current ||
+    current.total <= previous.total ||
+    current.idle < previous.idle
+  )
+    return null;
+  var elapsed = current.total - previous.total,
+    idle = current.idle - previous.idle;
+  if (idle > elapsed) return null;
+  return Math.max(0, Math.min(100, (100 * (elapsed - idle)) / elapsed));
+}
 function safe(p) {
   return p.catch(function () {
     return null;
@@ -497,6 +570,7 @@ function smsPreview() {
   });
   var list = E("div", { class: "cpe-sms-list" });
   var eye = E("img", { width: 16, height: 16, alt: "" });
+  var eyeMask = E("span", { class: "cpe-sms-eye", "aria-hidden": "true" });
   var toggle = E(
     "button",
     {
@@ -507,7 +581,7 @@ function smsPreview() {
         render();
       },
     },
-    eye,
+    [eyeMask, eye],
   );
   preview.querySelector(".cpe-card-heading").appendChild(toggle);
   preview.appendChild(list);
@@ -699,6 +773,8 @@ function smsPreview() {
     toggle.setAttribute("aria-pressed", String(visible));
     toggle.title = label;
     eye.src = L.env.media + "/icons/" + (visible ? "eye.svg" : "eye-off.svg");
+    eyeMask.style.maskImage = 'url("' + eye.src + '")';
+    eyeMask.style.webkitMaskImage = eyeMask.style.maskImage;
     var latestBySender = new Map();
     var unreadBySender = new Map();
     var unreadTotal = 0;
@@ -838,6 +914,9 @@ function icon(name) {
       "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
       "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
     ],
+    cpu: [
+      "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
+    ],
     memory: [
       "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
     ],
@@ -950,6 +1029,8 @@ return view.extend({
       safe(board()),
       safe(uci.load("firewall")),
       safe(ensureCpeCss()),
+      safe(fs.read("/proc/stat")),
+      safe(fs.read("/proc/cpuinfo")),
     ]);
   },
   render: function (data) {
@@ -974,6 +1055,8 @@ return view.extend({
       displayMax = 125000,
       rtModem = null,
       rtBusy = false;
+    var previousCpu = parseCpuStat(data[4]),
+      cpuPercent = null;
 
     function createLiveSpeed() {
       var rxM = metric("↓ 下载", "—", "Mbps"),
@@ -1572,6 +1655,11 @@ return view.extend({
       sms.dialog,
     );
     function paint(r, id, loaded) {
+      if (loaded) {
+        var currentCpu = parseCpuStat(r[8]);
+        cpuPercent = cpuUsage(previousCpu, currentCpu);
+        previousCpu = currentCpu;
+      }
       var countText = String(r[6] == null ? "" : r[6]).trim();
       var connectionCount = /^\d+$/.test(countText) ? Number(countText) : null;
       var neighborResult = r[7];
@@ -1832,9 +1920,14 @@ return view.extend({
           "连接跟踪表（TCP / UDP 等）",
         ),
         metric(
-          "内存占用",
-          mem == null ? "—" : mem.toFixed(0) + "%",
-          bytes(memory.total) + " 总内存",
+          "CPU / 内存占用",
+          (cpuPercent == null ? "—" : cpuPercent.toFixed(0) + "%") +
+            " / " +
+            (mem == null ? "—" : mem.toFixed(0) + "%"),
+          cpuDescription(data[5], data[4]) +
+            " / " +
+            bytes(memory.total) +
+            " 总内存",
         ),
         metric(
           "运行时间",
@@ -1854,7 +1947,7 @@ return view.extend({
           E(
             "span",
             { class: "cpe-stat-icon" },
-            icon(["traffic", "link", "memory", "clock"][index]),
+            icon(["traffic", "link", "cpu", "clock"][index]),
           ),
         );
       });
@@ -2027,6 +2120,7 @@ return view.extend({
         id ? safe(current(id)) : null,
         safe(fs.read("/proc/sys/net/netfilter/nf_conntrack_count")),
         safe(fs.exec("/sbin/ip", ["-j", "neigh", "show"])),
+        safe(fs.read("/proc/stat")),
       ]).then(function (r) {
         if (ticket !== generation || !root.isConnected) return;
         paint(r, id, true);

@@ -519,9 +519,22 @@ body:has(.cpe-dashboard) .content-card {
   @apply inline-flex;
 }
 
-/* External SVG eyes cannot inherit the button color. */
+/* The light-mode mask inherits the same muted color as other header icons. */
+.cpe-dashboard .cpe-sms .topbar-icon-btn > .cpe-sms-eye {
+  @apply block h-4 w-4 shrink-0 bg-current;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+}
+.cpe-dashboard .cpe-sms .topbar-icon-btn > img {
+  @apply hidden;
+}
 [data-darkmode="true"] .cpe-dashboard .cpe-sms .topbar-icon-btn > img {
-  @apply brightness-0 invert opacity-45;
+  @apply block opacity-45 brightness-0 invert;
+}
+[data-darkmode="true"] .cpe-dashboard .cpe-sms .topbar-icon-btn > .cpe-sms-eye {
+  @apply hidden;
 }
 
 .cpe-dashboard .cpe-live-switch {
