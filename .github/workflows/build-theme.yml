@@ -33,8 +33,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .dev/package.json
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: .dev
+      - name: Build and test latest frontend sources
+        run: pnpm build && pnpm test
+        working-directory: .dev
       - name: Stage Shadcn_Shane package
         run: node scripts/stage-shane.mjs
+      - name: Verify packaged frontend features and offline fonts
+        run: node scripts/check-release-assets.mjs dist/luci-theme-shadcn-shane
       - id: build
         uses: eamonxg/build-luci-package@v2
         with:

@@ -150,7 +150,7 @@
   --sidebar-muted: oklch(58.14% 0.0056 264);
   --focus-ring: oklch(56.7% 0.158 275 / 0.5);
   --muted: oklch(18.9% 0.005 264);
-  --secondary: oklch(22.5% 0.004 264);
+  --secondary: oklch(29% 0.004 264);
   --label-surface: oklch(19.5% 0.004 264);
   --panel-border: oklch(90% 0.006 264 / 0.08);
   --primary-hover: oklch(62.7% 0.158 275);
@@ -181,7 +181,7 @@
   --destructive-a90: oklch(63% 0.16 25 / 0.9);
   --foreground-a5: oklch(90% 0.006 264 / 0.05);
   --foreground-a30: oklch(90% 0.006 264 / 0.3);
-  --secondary-a80: oklch(22.5% 0.004 264 / 0.8);
+  --secondary-a80: oklch(29% 0.004 264 / 0.8);
   --muted-a30: oklch(18.9% 0.005 264 / 0.3);
   --muted-a80: oklch(18.9% 0.005 264 / 0.8);
   --muted-foreground-a70: oklch(58.14% 0.0056 264 / 0.7);
