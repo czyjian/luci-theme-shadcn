@@ -92,7 +92,7 @@
     @apply text-[#0072b2] dark:text-[#56b4e9];
   }
   .cpe-speeds .cpe-metric:nth-child(2) strong {
-    @apply text-[#b45309] dark:text-[#e69f00];
+    @apply text-[#10b981] dark:text-[#34d399];
   }
   .cpe-traffic svg {
     @apply block h-48 w-full overflow-visible max-md:h-44;
@@ -107,7 +107,7 @@
     @apply text-[#0072b2] dark:text-[#56b4e9];
   }
   .cpe-tx-label {
-    @apply text-[#b45309] dark:text-[#e69f00];
+    @apply text-[#10b981] dark:text-[#34d399];
   }
   .cpe-rx-label,
   .cpe-tx-label {
@@ -116,14 +116,11 @@
       @apply block w-5 border-t-2 border-current content-[''];
     }
   }
-  .cpe-tx-label::before {
-    @apply border-dashed;
-  }
   .cpe-line.rx {
     @apply stroke-[#0072b2] dark:stroke-[#56b4e9];
   }
   .cpe-line.tx {
-    @apply stroke-[#b45309] [stroke-dasharray:6_4] dark:stroke-[#e69f00];
+    @apply stroke-[#10b981] dark:stroke-[#34d399];
   }
   .cpe-chart-caption {
     @apply text-muted-foreground mt-3 flex justify-between gap-2 text-[0.890625rem];
@@ -312,7 +309,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply text-[#0072b2] dark:text-[#56b4e9];
   }
   .cpe-tooltip-tx {
-    @apply mt-1 text-[#b45309] dark:text-[#e69f00];
+    @apply mt-1 text-[#10b981] dark:text-[#34d399];
   }
   .cpe-chart-guide {
     @apply stroke-muted-foreground fill-none [stroke-dasharray:3_3] [vector-effect:non-scaling-stroke];
@@ -324,7 +321,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply fill-[#0072b2] dark:fill-[#56b4e9];
   }
   .cpe-chart-marker.tx {
-    @apply fill-[#b45309] dark:fill-[#e69f00];
+    @apply fill-[#10b981] dark:fill-[#34d399];
   }
 }
 

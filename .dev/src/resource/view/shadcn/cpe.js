@@ -1499,7 +1499,7 @@ return view.extend({
         } catch (e) {}
         if (Array.isArray(cached) && cached.length) {
           rtHistory = cached.filter(function (p) {
-            return p && p.time >= nowSec - 65;
+            return p && p.time >= nowSec - 90;
           });
         }
         if (!rtHistory.length && history.length) {
