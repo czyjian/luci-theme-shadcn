@@ -1,8 +1,20 @@
 "use strict";
 "require baseclass";
+"require rpc";
 
 const THEME_KEY = "shadcn.theme";
 const SIDEBAR_KEY = "shadcn.sidebar";
+
+const callSystemInfo = rpc.declare({ object: "system", method: "info" });
+const callNetworkDevices = rpc.declare({
+  object: "network.device",
+  method: "status",
+});
+const callFileRead = rpc.declare({
+  object: "file",
+  method: "read",
+  params: ["path"],
+});
 
 return baseclass.extend({
   __init__() {
@@ -27,6 +39,7 @@ return baseclass.extend({
     this.initSidebar();
     this.initMobileDrawer();
     this.initThemeToggle();
+    this.initSidebarStats();
   },
 
   /* ── Theme ── */
@@ -314,5 +327,256 @@ return baseclass.extend({
     sidebar.setAttribute("data-drawer-open", "false");
     overlay?.classList.remove("active");
     document.body.style.overflow = "";
+  },
+
+  /* ── Sidebar live stats widget ── */
+
+  initSidebarStats() {
+    const sidebar = document.getElementById("sidebar");
+    if (!sidebar) return;
+
+    const style = document.createElement("style");
+    style.id = "shadcn-sidebar-stats-style";
+    style.textContent =
+      ".sidebar-stats{margin:8px 10px 4px;border:1px solid var(--border);border-radius:10px;background:var(--muted);font-variant-numeric:tabular-nums}" +
+      ".sidebar-stats-full{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:10px 12px}" +
+      ".sidebar-stats-item{min-width:0;display:flex;flex-direction:column;gap:2px}" +
+      ".sidebar-stats-label{font-size:11px;line-height:1.2;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+      ".sidebar-stats-val{font-size:13px;line-height:1.3;font-weight:600;color:var(--foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+      ".sidebar-stats-mini{display:none;flex-direction:column;text-align:center}" +
+      ".sidebar-stats-mini-row{display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 2px}" +
+      ".sidebar-stats-mini-row+.sidebar-stats-mini-row{border-top:1px solid var(--border)}" +
+      ".sidebar-stats-mini-arrow{font-size:12px;line-height:1;color:var(--muted-foreground)}" +
+      ".sidebar-stats-mini-num{font-size:13px;line-height:1.25;font-weight:600;color:var(--foreground)}" +
+      ".sidebar-stats-mini-unit{font-size:11px;line-height:1.15;color:var(--foreground)}" +
+      ".sidebar-stats-mini-tot{font-size:10px;line-height:1.2;color:var(--muted-foreground)}" +
+      '#sidebar[data-collapsed="true"] .sidebar-stats{margin:6px 6px 4px;border:0;background:transparent}' +
+      '#sidebar[data-collapsed="true"] .sidebar-stats-full{display:none}' +
+      '#sidebar[data-collapsed="true"] .sidebar-stats-mini{display:flex}';
+
+    const oldBox = document.getElementById("sidebar-stats");
+    if (oldBox) oldBox.remove();
+
+    const box = document.createElement("div");
+    box.id = "sidebar-stats";
+    box.className = "sidebar-stats";
+    const full = document.createElement("div");
+    full.className = "sidebar-stats-full";
+    const items = [
+      ["conns", "连接"],
+      ["mem", "内存使用"],
+      ["rx", "下载"],
+      ["tx", "上传"],
+      ["rxs", "下载速度"],
+      ["txs", "上传速度"],
+    ];
+    const cells = {};
+    items.forEach(([key, label]) => {
+      const wrap = document.createElement("div");
+      wrap.className = "sidebar-stats-item";
+      const lbl = document.createElement("span");
+      lbl.className = "sidebar-stats-label";
+      lbl.textContent = label;
+      const val = document.createElement("span");
+      val.className = "sidebar-stats-val";
+      val.textContent = "—";
+      wrap.append(lbl, val);
+      full.appendChild(wrap);
+      cells[key] = val;
+    });
+
+    const mini = document.createElement("div");
+    mini.className = "sidebar-stats-mini";
+    const mCells = {};
+    [
+      ["rx", "↓"],
+      ["tx", "↑"],
+    ].forEach(([k, arrow]) => {
+      const row = document.createElement("div");
+      row.className = "sidebar-stats-mini-row";
+      const ar = document.createElement("span");
+      ar.className = "sidebar-stats-mini-arrow";
+      ar.textContent = arrow;
+      const num = document.createElement("span");
+      num.className = "sidebar-stats-mini-num";
+      num.textContent = "—";
+      const unit = document.createElement("span");
+      unit.className = "sidebar-stats-mini-unit";
+      unit.textContent = "kB/s";
+      const tot = document.createElement("span");
+      tot.className = "sidebar-stats-mini-tot";
+      tot.textContent = "—";
+      row.append(ar, num, unit, tot);
+      mini.appendChild(row);
+      mCells[k] = { num, unit, tot };
+    });
+
+    box.append(style, full, mini);
+
+    const footer = document.getElementById("sidebar-footer");
+    if (footer && footer.parentNode === sidebar) {
+      sidebar.insertBefore(box, footer);
+    } else {
+      sidebar.appendChild(box);
+    }
+
+    const STATS_KEY = "shadcn.sidebar.stats.v1";
+    const readSaved = () => {
+      try {
+        return JSON.parse(sessionStorage.getItem(STATS_KEY) || "null");
+      } catch (_) {
+        return null;
+      }
+    };
+    const writeSaved = (obj) => {
+      try {
+        sessionStorage.setItem(STATS_KEY, JSON.stringify(obj));
+      } catch (_) {}
+    };
+
+    const applyRate = (rxR, txR) => {
+      if (rxR && rxR !== "—") {
+        cells.rxs.textContent = rxR;
+        const [rxN, rxU] = rxR.split(" ");
+        mCells.rx.num.textContent = rxN;
+        if (rxU) mCells.rx.unit.textContent = rxU;
+      }
+      if (txR && txR !== "—") {
+        cells.txs.textContent = txR;
+        const [txN, txU] = txR.split(" ");
+        mCells.tx.num.textContent = txN;
+        if (txU) mCells.tx.unit.textContent = txU;
+      }
+    };
+
+    const fmtBytes = (b, iec) => {
+      const base = iec ? 1024 : 1000;
+      const units = iec
+        ? ["B", "KiB", "MiB", "GiB", "TiB"]
+        : ["B", "kB", "MB", "GB", "TB"];
+      let n = Number(b) || 0,
+        i = 0;
+      while (n >= base && i < units.length - 1) {
+        n /= base;
+        i++;
+      }
+      return n.toFixed(i ? 1 : 0) + " " + units[i];
+    };
+
+    const fmtRate = (bps) => fmtBytes(bps, false) + "/s";
+
+    let prev = null,
+      busy = false;
+    const saved = readSaved();
+    if (saved) {
+      if (saved.conns) cells.conns.textContent = saved.conns;
+      if (saved.mem) cells.mem.textContent = saved.mem;
+      if (saved.rxTxt) {
+        cells.rx.textContent = saved.rxTxt;
+        mCells.rx.tot.textContent = saved.rxTxt;
+      }
+      if (saved.txTxt) {
+        cells.tx.textContent = saved.txTxt;
+        mCells.tx.tot.textContent = saved.txTxt;
+      }
+      applyRate(saved.rxR, saved.txR);
+      if (saved.t && Date.now() - saved.t < 15000) {
+        prev = { name: saved.name, rx: saved.rx, tx: saved.tx, t: saved.t };
+      }
+    }
+
+    const poll = () => {
+      if (busy || document.hidden || !box.isConnected) {
+        return;
+      }
+      busy = true;
+      Promise.all([
+        callSystemInfo().catch(() => null),
+        callNetworkDevices().catch(() => null),
+        callFileRead("/proc/sys/net/netfilter/nf_conntrack_count").catch(
+          () => null,
+        ),
+      ]).then(([sys, devs, conns]) => {
+        if (conns && conns.data != null) {
+          const c = String(conns.data).trim();
+          if (/^\d+$/.test(c)) cells.conns.textContent = c;
+        }
+        if (sys && sys.memory && sys.memory.total) {
+          const avail =
+            sys.memory.available != null
+              ? sys.memory.available
+              : sys.memory.free || 0;
+          cells.mem.textContent = fmtBytes(
+            Math.max(0, sys.memory.total - avail),
+            true,
+          );
+        }
+        if (devs && typeof devs === "object") {
+          const list = Object.keys(devs).map((k) => ({
+            name: k,
+            dev: devs[k],
+          }));
+          const pick =
+            list.find((x) => x.name === "wwan0" && x.dev && x.dev.up) ||
+            list.find(
+              (x) =>
+                x.dev &&
+                x.dev.up &&
+                !/^(lo|br-lan|lan)$/.test(x.name) &&
+                (x.dev.statistics || x.dev.stats) &&
+                ((x.dev.statistics || x.dev.stats).rx_bytes > 0 ||
+                  (x.dev.statistics || x.dev.stats).tx_bytes > 0),
+            );
+          const st = pick && pick.dev && (pick.dev.statistics || pick.dev.stats);
+          if (st) {
+            const now = Date.now();
+            const rxTxt = fmtBytes(st.rx_bytes, false);
+            const txTxt = fmtBytes(st.tx_bytes, false);
+            cells.rx.textContent = rxTxt;
+            cells.tx.textContent = txTxt;
+            mCells.rx.tot.textContent = rxTxt;
+            mCells.tx.tot.textContent = txTxt;
+            if (prev && prev.name === pick.name && now > prev.t) {
+              const dt = (now - prev.t) / 1000;
+              if (dt >= 0.25) {
+                applyRate(
+                  fmtRate(Math.max(0, st.rx_bytes - prev.rx) / dt),
+                  fmtRate(Math.max(0, st.tx_bytes - prev.tx) / dt),
+                );
+              }
+            }
+            prev = { name: pick.name, rx: st.rx_bytes, tx: st.tx_bytes, t: now };
+          }
+        }
+        writeSaved({
+          conns: cells.conns.textContent,
+          mem: cells.mem.textContent,
+          rxTxt: cells.rx.textContent,
+          txTxt: cells.tx.textContent,
+          rxR: cells.rxs.textContent,
+          txR: cells.txs.textContent,
+          name: prev && prev.name,
+          rx: prev && prev.rx,
+          tx: prev && prev.tx,
+          t: prev && prev.t,
+        });
+      }).finally(() => {
+        busy = false;
+      });
+    };
+
+    const delay =
+      prev && Date.now() - prev.t < 1000
+        ? Math.max(0, 1000 - (Date.now() - prev.t))
+        : 0;
+    if (delay > 0) {
+      setTimeout(() => {
+        poll();
+        this._statsTimer = setInterval(poll, 1000);
+      }, delay);
+    } else {
+      poll();
+      this._statsTimer = setInterval(poll, 1000);
+    }
   },
 });

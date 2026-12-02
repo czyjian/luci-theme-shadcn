@@ -72,11 +72,11 @@ test("production assets stay within raw-transfer budgets", () => {
   // 18 KiB: bounded dependency prewarm adds 2,035 B raw / 778 B gzip,
   // with a two-request limit, retry/timeout handling and data-saver gates.
   assert.ok(router <= 18_432, `router-shadcn.js ${router} B exceeds 18 KiB`);
-  assert.ok(sidebar <= 6_500, `sidebar-shadcn.js ${sidebar} B exceeds 6.5 KB`);
+  assert.ok(sidebar <= 12_000, `sidebar-shadcn.js ${sidebar} B exceeds 12 KB`);
   assert.ok(
     // Includes the scoped mobile update-table layout (+506 B).
-    main + menu + router + sidebar + font <= 225_000,
-    "admin assets exceed 225,000 B",
+    main + menu + router + sidebar + font <= 232_000,
+    "admin assets exceed 232,000 B",
   );
   assert.ok(login + font + logo <= 60_000, "login assets exceed 60 KB");
 });
