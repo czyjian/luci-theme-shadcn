@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sdk: ["24.10.4", "25.12.5"]
+        sdk: ["25.12.5"]
     steps:
       - uses: actions/checkout@v6
         with:
