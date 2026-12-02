@@ -251,6 +251,9 @@
     .cpe-sms-send {
       @apply bg-foreground text-background hover:bg-foreground/85 inline-flex size-9 min-h-0 shrink-0 items-center justify-center rounded-full border-0 p-0 text-xl leading-none shadow-none disabled:cursor-not-allowed disabled:opacity-40;
     }
+    .cpe-sms-send .cpe-glyph {
+      @apply h-5 w-5;
+    }
   }
   .cpe-sms-reply-actions {
     @apply flex items-center justify-between gap-3;

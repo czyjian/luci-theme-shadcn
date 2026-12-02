@@ -306,7 +306,7 @@ function smsPreview() {
       "aria-label": "发送短信",
       title: "发送短信（Ctrl+Enter）",
     },
-    "↑",
+    icon("arrowUp"),
   );
   var replyForm = E("form", { class: "cpe-sms-reply" }, [
     E("div", { class: "cpe-sms-composer" }, [
@@ -498,7 +498,7 @@ function smsPreview() {
         sending = false;
         replyInput.disabled = false;
         replyButton.disabled = false;
-        replyButton.textContent = "↑";
+        replyButton.replaceChildren(icon("arrowUp"));
         replyButton.setAttribute("aria-label", "发送短信");
         if (dialog.open && activeSender === targetSender && !replyInput.value)
           replyInput.focus();
@@ -709,6 +709,7 @@ function icon(name) {
     sms: ["M21 11.5a8.5 8.5 0 0 1-8.5 8.5H3l2.5-5A8.5 8.5 0 1 1 21 11.5Z"],
     network: ["M12 2v20M2 12h20M5 5c5 4 9 4 14 0M5 19c5-4 9-4 14 0"],
     external: ["M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"],
+    arrowUp: ["M12 19V5", "M5 12l7-7 7 7"],
   };
   var ns = "http://www.w3.org/2000/svg",
     svg = document.createElementNS(ns, "svg");
@@ -717,7 +718,7 @@ function icon(name) {
   svg.setAttribute("height", "18");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.7");
+  svg.setAttribute("stroke-width", name === "arrowUp" ? "2.2" : "1.7");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
