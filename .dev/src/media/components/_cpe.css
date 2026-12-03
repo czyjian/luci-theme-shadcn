@@ -473,6 +473,12 @@ body:has(.cpe-dashboard) .content-card {
   }
   .cpe-client-connected {
     @apply bg-success-a10 text-success shrink-0 rounded-full px-2 py-1 text-xs;
+    &.is-wireless {
+      @apply bg-info-a10 text-info;
+    }
+    &.is-unknown {
+      @apply bg-muted text-muted-foreground;
+    }
   }
   .cpe-client-mac {
     @apply text-xs;

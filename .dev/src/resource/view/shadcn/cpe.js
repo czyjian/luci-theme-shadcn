@@ -998,7 +998,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-wireless-3",
+        "-hero-layout-1-wireless-4",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet) return Promise.resolve();
@@ -2054,6 +2054,7 @@ return view.extend({
           { class: "cpe-list" },
           connectedDevices && connectedDevices.length
             ? connectedDevices.map(function (x) {
+                var accessType = wireless.connectionType(x.macaddr, wifiItems);
                 return E("div", { class: "cpe-client" }, [
                   E(
                     "div",
@@ -2073,7 +2074,19 @@ return view.extend({
                       x.macaddr || "",
                     ),
                   ]),
-                  E("span", { class: "cpe-client-connected" }, "在线"),
+                  E(
+                    "span",
+                    {
+                      class:
+                        "cpe-client-connected" +
+                        (accessType === "无线"
+                          ? " is-wireless"
+                          : accessType === "未知"
+                            ? " is-unknown"
+                            : ""),
+                    },
+                    accessType,
+                  ),
                 ]);
               })
             : [

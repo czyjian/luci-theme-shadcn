@@ -105,3 +105,14 @@ test("dashboard preserves wireless results when normalizing modem responses", ()
     wifi,
   );
 });
+
+test("client access type uses association MACs and does not assume wired on failed Wi-Fi reads", () => {
+  const items = [{ clientMacs: ["aa:bb:cc:dd:ee:ff"] }];
+  assert.equal(api.connectionType("AA:BB:CC:DD:EE:FF", items), "无线");
+  assert.equal(api.connectionType("11:22:33:44:55:66", items), "有线");
+  assert.equal(
+    api.connectionType("11:22:33:44:55:66", [{ clientMacs: null }]),
+    "未知",
+  );
+  assert.equal(api.connectionType("11:22:33:44:55:66", null), "未知");
+});

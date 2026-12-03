@@ -106,6 +106,13 @@ function load() {
               item.clients = Array.isArray(reply.results)
                 ? reply.results.length
                 : null;
+              item.clientMacs = Array.isArray(reply.results)
+                ? reply.results
+                    .map(function (station) {
+                      return String(station.mac || "").toLowerCase();
+                    })
+                    .filter(Boolean)
+                : null;
               return item;
             })
             .catch(function () {
@@ -121,4 +128,23 @@ function load() {
     });
   return cached;
 }
-return L.Class.extend({ load: load, entries: entries });
+function connectionType(mac, items) {
+  var normalized = String(mac || "").toLowerCase();
+  if (!normalized || !Array.isArray(items)) return "未知";
+  if (
+    items.some(function (item) {
+      return (item.clientMacs || []).includes(normalized);
+    })
+  )
+    return "无线";
+  return items.every(function (item) {
+    return Array.isArray(item.clientMacs);
+  })
+    ? "有线"
+    : "未知";
+}
+return L.Class.extend({
+  load: load,
+  entries: entries,
+  connectionType: connectionType,
+});
