@@ -545,7 +545,8 @@ function smsPreview() {
         if (!activeSender) return;
         noteInput.value = contactNotes[activeSender] || "";
         noteEditor.hidden = false;
-        noteEditor.style.display = "inline-flex";
+        editNote.hidden = true;
+        editNote.style.display = "none";
         noteInput.focus();
       },
     },
@@ -556,7 +557,7 @@ function smsPreview() {
     maxlength: "80",
     placeholder: "输入备注，留空可删除",
     "aria-label": "号码备注",
-    style: "width:12em;min-width:0;margin:0",
+    class: "cpe-sms-note-input",
   });
   var noteStatus = E("span", { class: "cpe-muted", "aria-live": "polite" });
   var noteSave = E(
@@ -569,8 +570,6 @@ function smsPreview() {
     {
       hidden: "",
       class: "cpe-sms-note-editor",
-      style:
-        "display:none;position:absolute;left:100%;top:50%;transform:translateY(-50%);align-items:center;gap:.25rem;margin:0 0 0 .5rem;min-width:0;white-space:nowrap;z-index:1",
       submit: function (event) {
         event.preventDefault();
         var contact = activeSender,
@@ -584,7 +583,8 @@ function smsPreview() {
             else delete contactNotes[contact];
             if (activeSender === contact) {
               noteEditor.hidden = true;
-              noteEditor.style.display = "none";
+              editNote.hidden = false;
+              editNote.style.display = "inline-flex";
               updateTitle();
             }
             noteStatus.textContent = "";
@@ -608,7 +608,8 @@ function smsPreview() {
           class: "cbi-button",
           click: function () {
             noteEditor.hidden = true;
-            noteEditor.style.display = "none";
+            editNote.hidden = false;
+            editNote.style.display = "inline-flex";
           },
         },
         "取消",
@@ -666,15 +667,13 @@ function smsPreview() {
             "div",
             {
               class: "cpe-sms-title-row",
-              style: "display:flex;align-items:center;gap:.5rem;flex-shrink:0",
             },
             [
               title,
               E(
                 "span",
                 {
-                  style:
-                    "position:relative;display:inline-flex;align-items:center;flex-shrink:0",
+                  class: "cpe-sms-note-anchor",
                 },
                 [editNote, noteEditor],
               ),
@@ -901,7 +900,8 @@ function smsPreview() {
     activeSender = sender;
     updateTitle();
     noteEditor.hidden = true;
-    noteEditor.style.display = "none";
+    editNote.hidden = false;
+    editNote.style.display = "inline-flex";
     noteStatus.textContent = "";
     replyInput.value = "";
     replyStatus.textContent = "";
