@@ -3,9 +3,16 @@
     "description": "Read-only CPE dashboard",
     "read": {
       "ubus": {
-        "system": ["info", "board"],
-        "network.device": ["status"],
-        "network.interface": ["dump"],
+        "system": [
+          "info",
+          "board"
+        ],
+        "network.device": [
+          "status"
+        ],
+        "network.interface": [
+          "dump"
+        ],
         "luci-rpc": [
           "getNetworkDevices",
           "getWirelessDevices",
@@ -13,17 +20,44 @@
           "getBoardJSON",
           "getDHCPLeases"
         ],
-        "qmodem": ["base_info", "cell_info", "sim_info"],
-        "qmodem.traffic": ["current", "get"],
-        "qmodem.update": ["status", "check"],
-        "file": ["read", "exec"]
+        "qmodem": [
+          "base_info",
+          "cell_info",
+          "sim_info"
+        ],
+        "qmodem.traffic": [
+          "current",
+          "get"
+        ],
+        "file": [
+          "read",
+          "exec"
+        ],
+        "shadcn.update": [
+          "inventory",
+          "check"
+        ]
       },
-      "uci": ["qmodem", "network", "wireless", "luci", "firewall"],
+      "uci": [
+        "qmodem",
+        "network",
+        "wireless",
+        "luci",
+        "firewall"
+      ],
       "file": {
-        "/proc/sys/net/netfilter/nf_conntrack_count": ["read"],
-        "/proc/stat": ["read"],
-        "/proc/cpuinfo": ["read"],
-        "/sbin/ip -j neigh show": ["exec"]
+        "/proc/sys/net/netfilter/nf_conntrack_count": [
+          "read"
+        ],
+        "/proc/stat": [
+          "read"
+        ],
+        "/proc/cpuinfo": [
+          "read"
+        ],
+        "/sbin/ip -j neigh show": [
+          "exec"
+        ]
       }
     }
   }

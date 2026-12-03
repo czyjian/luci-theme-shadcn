@@ -2,12 +2,12 @@
 "require rpc";
 "require ui";
 var localStatus = rpc.declare({
-  object: "qmodem.update",
-  method: "status",
+  object: "shadcn.update",
+  method: "inventory",
   expect: {},
 });
 var remoteStatus = rpc.declare({
-  object: "qmodem.update",
+  object: "shadcn.update",
   method: "check",
   params: ["mirror"],
   expect: {},
@@ -144,6 +144,7 @@ function saveMirrorPreference(enabled) {
   }
 }
 function sourceState(remote) {
+  if (remote && remote.state === "not_installed") return "未安装";
   if (!remote) return "正在检查…";
   if (remote.state === "unpublished") return "暂无版本更新";
   if (remote.state === "ahead") return "有更新";

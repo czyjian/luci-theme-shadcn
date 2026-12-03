@@ -199,3 +199,23 @@ test("mirror switch defaults on, persists off, and ignores the stale result", as
   requests[2].resolve(payload({ state: "failed" }));
   await flush();
 });
+
+test("inventory and release checks are owned by the theme RPC, independently of QModem", () => {
+  const declared = [];
+  new Function("rpc", "L", source)(
+    { declare: (spec) => (declared.push(spec), () => {}) },
+    { Class: { extend: (value) => value } },
+  );
+  assert(!declared.some((spec) => spec.object === "qmodem.update"));
+  assert(
+    declared.some(
+      (spec) => spec.object === "shadcn.update" && spec.method === "inventory",
+    ),
+  );
+  assert(
+    declared.some(
+      (spec) => spec.object === "shadcn.update" && spec.method === "check",
+    ),
+  );
+  assert.equal(module.sourceState({ state: "not_installed" }), "未安装");
+});
