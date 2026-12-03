@@ -8,6 +8,7 @@
 "require view.shadcn.updates as updates";
 "require view.shadcn.connections as connections";
 "require view.shadcn.wireless as wireless";
+"require view.shadcn.cellular as cellular";
 
 var info = rpc.declare({ object: "system", method: "info" });
 var board = rpc.declare({ object: "system", method: "board" });
@@ -998,7 +999,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-wireless-4",
+        "-hero-layout-1-cellular-drawer-1",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet) return Promise.resolve();
@@ -1623,6 +1624,7 @@ return view.extend({
     );
     select.addEventListener("change", function () {
       selected = select.value;
+      cellularDrawer.reset(select.options[select.selectedIndex].textContent);
       liveSpeed.reset();
       history = [];
       chartHover = null;
@@ -1632,6 +1634,7 @@ return view.extend({
     });
     var sms = smsPreview();
     var connectionDialog = connections.create();
+    var cellularDrawer = cellular.create();
     var clientsCard = E("div"),
       interfacesCard = E("div");
     var lowerGrid = E("div", { class: "cpe-bottom-grid" }, [
@@ -1658,6 +1661,7 @@ return view.extend({
       ]),
       sms.dialog,
       connectionDialog.dialog,
+      cellularDrawer.dialog,
     );
     function paint(r, id, loaded) {
       if (loaded) {
@@ -1858,7 +1862,7 @@ return view.extend({
       liveSpeed.ifaceVal.textContent = interfaceName || "—";
       var speed = liveSpeed.card;
       var signals = card(
-        "蜂窝信号",
+        "蜂窝网络",
         [
           E(
             "div",
@@ -1903,6 +1907,22 @@ return view.extend({
         ],
         "cpe-signals",
       );
+      if (loaded) cellularDrawer.update(r[6], r[5], name);
+      signals.setAttribute("role", "button");
+      signals.setAttribute("tabindex", "0");
+      signals.setAttribute("aria-label", "查看蜂窝网络详情");
+      signals.setAttribute("aria-haspopup", "dialog");
+      signals.classList.add("cpe-cellular-trigger");
+      signals.addEventListener("click", cellularDrawer.open);
+      signals.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          cellularDrawer.open();
+        }
+      });
+      signals
+        .querySelector(".cpe-card-heading")
+        .append(E("span", { class: "cpe-muted", "aria-hidden": "true" }, "›"));
       var wifi = card(
         "无线网络",
         [

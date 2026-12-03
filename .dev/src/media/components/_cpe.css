@@ -768,3 +768,55 @@ body:has(.cpe-dashboard) .content-card {
     @apply text-muted-foreground h-3 w-3;
   }
 }
+
+.cpe-dashboard {
+  .cpe-cellular-trigger {
+    @apply focus-visible:outline-primary cursor-pointer focus-visible:outline-2;
+  }
+  .cpe-cellular-drawer {
+    @apply border-border bg-panel-bg text-foreground fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(32rem,100vw)] max-w-none overflow-hidden border-0 border-l p-0 shadow-sm outline-none;
+    &[open] {
+      @apply flex flex-col;
+    }
+    &::backdrop {
+      @apply bg-black/40;
+    }
+    header {
+      @apply border-border flex shrink-0 items-center justify-between gap-4 border-b px-6 py-5;
+    }
+    h3 {
+      @apply m-0 text-lg font-semibold;
+    }
+    header p {
+      @apply mt-1 mb-0 text-sm;
+    }
+    .cpe-cellular-body {
+      @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5;
+    }
+    section + section {
+      @apply mt-6;
+    }
+    h4 {
+      @apply mt-0 mb-3 text-sm font-semibold;
+    }
+    dl {
+      @apply border-border m-0 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] overflow-hidden rounded-xl border;
+    }
+    dt,
+    dd {
+      @apply border-border m-0 min-w-0 border-b px-3 py-3 text-sm last:border-b-0;
+    }
+    dt {
+      @apply text-muted-foreground;
+    }
+    dt:nth-last-child(2) {
+      @apply border-b-0;
+    }
+    dt small {
+      @apply mt-1 block text-xs;
+    }
+    dd {
+      @apply break-all;
+    }
+  }
+}
