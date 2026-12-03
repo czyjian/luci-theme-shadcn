@@ -110,3 +110,92 @@ for (const component of ["theme", "qmodem"])
     modal[2].children[0].onclick();
     assert.equal(reloaded, true);
   });
+
+test("mirror switch defaults on, persists off, and ignores the stale result", async () => {
+  const values = new Map();
+  const requests = [];
+  let modal;
+  function element(tag, attrs = {}, children) {
+    return {
+      tag,
+      attrs,
+      isConnected: true,
+      children:
+        children == null ? [] : Array.isArray(children) ? children : [children],
+      addEventListener(event, fn) {
+        this[event] = fn;
+      },
+      appendChild(child) {
+        this.children.push(child);
+      },
+      setAttribute(key, value) {
+        this.attrs[key] = value;
+      },
+    };
+  }
+  const api = new Function("rpc", "L", "E", "ui", "window", source)(
+    {
+      declare: (spec) => {
+        if (spec.method === "check") {
+          assert.deepEqual(spec.params, ["mirror"]);
+          return (mode) =>
+            new Promise((resolve) => requests.push({ mode, resolve }));
+        }
+        return async () => ({ components: [] });
+      },
+    },
+    { Class: { extend: (x) => x } },
+    element,
+    {
+      showModal: (_title, nodes) => {
+        modal = nodes;
+      },
+      hideModal() {},
+    },
+    {
+      localStorage: {
+        getItem: (key) => values.get(key),
+        setItem: (key, value) => values.set(key, value),
+      },
+    },
+  );
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+  const button = api.render().children[0];
+  button.click();
+  await flush();
+  const [toggle, cards] = modal;
+  const state = cards.children[0].children[1].children[0];
+  assert.equal(toggle.attrs.role, "switch");
+  assert.equal(toggle.attrs["aria-checked"], "true");
+  assert.deepEqual(
+    requests.map((item) => item.mode),
+    ["on"],
+  );
+  toggle.click();
+  assert.equal(toggle.attrs["aria-checked"], "false");
+  assert.equal(values.get("shadcn.update.mirror"), "off");
+  assert.deepEqual(
+    requests.map((item) => item.mode),
+    ["on"],
+  );
+  const payload = (component) => ({
+    components: [{ name: "qmodem", version: "3.4.1-r282" }],
+    remote: { components: [{ name: "qmodem", ...component }] },
+  });
+  requests[0].resolve(payload({ state: "ahead", source: "mirror" }));
+  await flush();
+  assert.equal(state.textContent, "正在检查…");
+  assert.deepEqual(
+    requests.map((item) => item.mode),
+    ["on", "off"],
+  );
+  requests[1].resolve(payload({ state: "identical", source: "github" }));
+  await flush();
+  assert.equal(state.textContent, "暂无版本更新");
+  button.click();
+  await flush();
+  assert.equal(modal[0].attrs["aria-checked"], "false");
+  assert.equal(requests[2].mode, "off");
+  requests[2].resolve(payload({ state: "failed" }));
+  await flush();
+});

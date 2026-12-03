@@ -9,6 +9,7 @@ var localStatus = rpc.declare({
 var remoteStatus = rpc.declare({
   object: "qmodem.update",
   method: "check",
+  params: ["mirror"],
   expect: {},
 });
 var startThemeUpdate = rpc.declare({
@@ -127,6 +128,21 @@ function showSoftwareUpdate(component) {
       close.disabled = false;
     });
 }
+var mirrorPreference = "shadcn.update.mirror";
+function mirrorEnabled() {
+  try {
+    return window.localStorage.getItem(mirrorPreference) !== "off";
+  } catch (e) {
+    return true;
+  }
+}
+function saveMirrorPreference(enabled) {
+  try {
+    window.localStorage.setItem(mirrorPreference, enabled ? "on" : "off");
+  } catch (e) {
+    // The preference still works in this dialog when storage is unavailable.
+  }
+}
 function sourceState(remote) {
   if (!remote) return "正在检查…";
   if (remote.state === "unpublished") return "暂无版本更新";
@@ -149,6 +165,23 @@ return L.Class.extend({
       button.disabled = true;
       var body = E("div", { class: "shadcn-update-cards" });
       var rows = {};
+      var useMirror = mirrorEnabled();
+      var mirrorToggle = E(
+        "button",
+        {
+          type: "button",
+          role: "switch",
+          class: "cpe-live-switch shadcn-update-mirror",
+          "aria-checked": String(useMirror),
+          title: "直连 GitHub 查询失败时使用镜像；安装仍使用 GitHub",
+        },
+        [
+          E("span", {}, "镜像加速"),
+          E("span", { class: "cpe-live-switch-track", "aria-hidden": "true" }, [
+            E("span", { class: "cpe-live-switch-thumb" }),
+          ]),
+        ],
+      );
       [
         ["qmodem", "QModem"],
         ["theme", "luci-theme-shadcn"],
@@ -181,6 +214,7 @@ return L.Class.extend({
       ui.showModal(
         "检查更新",
         [
+          mirrorToggle,
           body,
           E(
             "div",
@@ -208,7 +242,12 @@ return L.Class.extend({
             row.state.textContent =
               data.remote && data.remote.busy
                 ? "请稍后重试"
-                : sourceState(result || { state: "failed" });
+                : sourceState(result || { state: "failed" }) +
+                  (result &&
+                  result.source === "mirror" &&
+                  result.state !== "failed"
+                    ? "（镜像查询）"
+                    : "");
             if (result && result.state === "ahead") {
               row.action.textContent = "";
               row.action.appendChild(
@@ -217,6 +256,7 @@ return L.Class.extend({
                   {
                     type: "button",
                     class: "cbi-button cbi-button-action",
+                    title: "从 GitHub 官方地址下载和校验安装包",
                     click:
                       component.name === "theme"
                         ? showThemeUpdate
@@ -229,30 +269,50 @@ return L.Class.extend({
           }
         });
       }
-      // Show local versions even if the network query fails.
-      var local = localStatus().then(
+      // Serialize requests so flipping the switch during a check cannot race RPC's lock.
+      // Guard rendering with a generation counter to ignore a superseded result.
+      var generation = 0;
+      var queue = localStatus().then(
         function (data) {
           paint(data, false);
         },
         function () {},
       );
-      local
-        .then(function () {
-          return remoteStatus();
-        })
-        .then(
-          function (data) {
-            paint(data, true);
-          },
-          function () {
-            Object.keys(rows).forEach(function (key) {
-              rows[key].state.textContent = "检查失败";
-            });
-          },
-        )
-        .finally(function () {
-          button.disabled = false;
+      function check() {
+        var request = ++generation;
+        var mode = useMirror ? "on" : "off";
+        Object.keys(rows).forEach(function (key) {
+          rows[key].state.textContent = "正在检查…";
+          rows[key].action.textContent = "";
         });
+        queue = queue
+          .then(function () {
+            if (request !== generation || !body.isConnected) return;
+            return remoteStatus(mode)
+              .then(function (data) {
+                if (request !== generation || !body.isConnected) return;
+                if (!data || !Array.isArray(data.components))
+                  throw new Error("Missing update response");
+                paint(data, true);
+              })
+              .catch(function () {
+                if (request !== generation || !body.isConnected) return;
+                Object.keys(rows).forEach(function (key) {
+                  rows[key].state.textContent = "检查失败";
+                });
+              });
+          })
+          .finally(function () {
+            if (request === generation) button.disabled = false;
+          });
+      }
+      mirrorToggle.addEventListener("click", function () {
+        useMirror = !useMirror;
+        mirrorToggle.setAttribute("aria-checked", String(useMirror));
+        saveMirrorPreference(useMirror);
+        check();
+      });
+      check();
     });
     return E("div", { class: "cpe-update-actions" }, button);
   },

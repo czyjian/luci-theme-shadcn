@@ -537,19 +537,33 @@ body:has(.cpe-dashboard) .content-card {
   @apply hidden;
 }
 
-.cpe-dashboard .cpe-live-switch {
+#modal_overlay > .modal.shadcn-update-modal {
+  @apply relative;
+  > h4 {
+    @apply pe-28;
+  }
+  > .shadcn-update-mirror {
+    @apply absolute end-6 top-6 min-h-7 max-md:end-4 max-md:top-4;
+  }
+}
+
+:is(.cpe-dashboard, .shadcn-update-modal) .cpe-live-switch {
   @apply text-muted-foreground hover:text-foreground inline-flex min-h-0 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-xs font-medium shadow-none transition-colors;
 }
-.cpe-dashboard .cpe-live-switch-track {
+:is(.cpe-dashboard, .shadcn-update-modal) .cpe-live-switch-track {
   @apply bg-border relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full p-0.5 transition-colors;
 }
-.cpe-dashboard .cpe-live-switch[aria-checked="true"] .cpe-live-switch-track {
+:is(.cpe-dashboard, .shadcn-update-modal)
+  .cpe-live-switch[aria-checked="true"]
+  .cpe-live-switch-track {
   @apply bg-primary;
 }
-.cpe-dashboard .cpe-live-switch-thumb {
+:is(.cpe-dashboard, .shadcn-update-modal) .cpe-live-switch-thumb {
   @apply bg-background block h-3.5 w-3.5 rounded-full shadow-xs transition-transform;
 }
-.cpe-dashboard .cpe-live-switch[aria-checked="true"] .cpe-live-switch-thumb {
+:is(.cpe-dashboard, .shadcn-update-modal)
+  .cpe-live-switch[aria-checked="true"]
+  .cpe-live-switch-thumb {
   @apply translate-x-3.5;
 }
 .cpe-dashboard .cpe-chart-area.tx {
