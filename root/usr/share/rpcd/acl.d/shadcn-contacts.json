@@ -1,0 +1,15 @@
+{
+  "shadcn-contacts": {
+    "description": "SMS contact notes",
+    "read": {
+      "ubus": {
+        "shadcn.contacts": ["list"]
+      }
+    },
+    "write": {
+      "ubus": {
+        "shadcn.contacts": ["set"]
+      }
+    }
+  }
+}

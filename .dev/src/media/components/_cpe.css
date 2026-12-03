@@ -206,6 +206,12 @@
     header {
       @apply border-border flex shrink-0 items-center justify-between gap-4 border-b px-6 py-5;
     }
+    .cpe-sms-title-row {
+      @apply flex items-center gap-2;
+    }
+    .cpe-sms-note-editor:not([hidden]) {
+      @apply mt-2 flex flex-wrap items-center gap-2;
+    }
     .cpe-sms-dialog-heading {
       @apply min-w-0;
     }

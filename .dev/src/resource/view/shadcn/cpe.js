@@ -5,6 +5,7 @@
 "require poll";
 "require network";
 "require fs";
+"require qmodem.sms as smsService";
 "require view.shadcn.updates as updates";
 "require view.shadcn.connections as connections";
 "require view.shadcn.wireless as wireless";
@@ -451,20 +452,6 @@ function isp(v, mcc, mnc) {
   }
   return v || "运营商未知";
 }
-var listSms = rpc.declare({
-  object: "qmodem.sms",
-  method: "list",
-  params: ["modem_id", "limit", "offset"],
-  reject: true,
-});
-
-var syncSms = rpc.declare({
-  object: "qmodem.sms",
-  method: "sync",
-  params: ["modem_id"],
-  reject: true,
-});
-
 var markSmsRead = rpc.declare({
   object: "qmodem.sms",
   method: "mark_read",
@@ -485,9 +472,48 @@ var sendSms = rpc.declare({
   reject: true,
 });
 
+// Share canonical contacts and both message directions with the SMS page.
+function previewMessages(result) {
+  function time(message) {
+    var raw = message.timestamp;
+    if (raw == null || raw === "") return 0;
+    if (Number.isFinite(Number(raw)))
+      return Number(raw) > 1e12 ? Number(raw) : Number(raw) * 1000;
+    return (
+      Date.parse(
+        String(raw).replace(" ", "T") +
+          (/Z$|[+-]\d\d:\d\d$/.test(raw) ? "" : "Z"),
+      ) || 0
+    );
+  }
+  return ((result && result.conversations) || [])
+    .flatMap(function (conversation) {
+      return conversation.messages.map(function (message) {
+        return Object.assign({}, message, {
+          preview_contact: conversation.contact,
+        });
+      });
+    })
+    .sort(function (a, b) {
+      return time(b) - time(a);
+    });
+}
+
+var listContactNotes = rpc.declare({
+  object: "shadcn.contacts",
+  method: "list",
+  reject: true,
+});
+var saveContactNote = rpc.declare({
+  object: "shadcn.contacts",
+  method: "set",
+  params: ["contact", "note"],
+  reject: true,
+});
+
 function smsPreview() {
   var marking = new Set();
-  var smsMode;
+  var contactNotes = Object.create(null);
   var modemId = null,
     activeSender = null,
     pending = false,
@@ -501,7 +527,101 @@ function smsPreview() {
     hidden: "",
   });
   preview.querySelector("h3").appendChild(unreadBadge);
-  var title = E("h3", { id: "cpe-sms-dialog-title" });
+  var title = E("h3", {
+    id: "cpe-sms-dialog-title",
+    style: "margin:0;line-height:28px",
+  });
+  var numberLabel = E("p", { class: "cpe-muted" });
+  var editNote = E(
+    "button",
+    {
+      type: "button",
+      class: "topbar-icon-btn",
+      style:
+        "display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:28px;height:28px;min-height:0;margin:0;padding:0;line-height:1",
+      title: "编辑备注",
+      "aria-label": "编辑号码备注",
+      click: function () {
+        if (!activeSender) return;
+        noteInput.value = contactNotes[activeSender] || "";
+        noteEditor.hidden = false;
+        noteEditor.style.display = "inline-flex";
+        noteInput.focus();
+      },
+    },
+    icon("edit"),
+  );
+  var noteInput = E("input", {
+    type: "text",
+    maxlength: "80",
+    placeholder: "输入备注，留空可删除",
+    "aria-label": "号码备注",
+    style: "width:12em;min-width:0;margin:0",
+  });
+  var noteStatus = E("span", { class: "cpe-muted", "aria-live": "polite" });
+  var noteSave = E(
+    "button",
+    { type: "submit", class: "cbi-button cbi-button-action" },
+    "保存",
+  );
+  var noteEditor = E(
+    "form",
+    {
+      hidden: "",
+      class: "cpe-sms-note-editor",
+      style:
+        "display:none;position:absolute;left:100%;top:50%;transform:translateY(-50%);align-items:center;gap:.25rem;margin:0 0 0 .5rem;min-width:0;white-space:nowrap;z-index:1",
+      submit: function (event) {
+        event.preventDefault();
+        var contact = activeSender,
+          note = noteInput.value.trim();
+        noteSave.disabled = true;
+        saveContactNote(contact, note)
+          .then(function (result) {
+            if (!result || !result.success)
+              throw new Error((result && result.error) || "保存失败");
+            if (note) contactNotes[contact] = note;
+            else delete contactNotes[contact];
+            if (activeSender === contact) {
+              noteEditor.hidden = true;
+              noteEditor.style.display = "none";
+              updateTitle();
+            }
+            noteStatus.textContent = "";
+            render();
+          })
+          .catch(function (error) {
+            noteStatus.textContent = error.message || "保存失败";
+          })
+          .finally(function () {
+            noteSave.disabled = false;
+          });
+      },
+    },
+    [
+      noteInput,
+      noteSave,
+      E(
+        "button",
+        {
+          type: "button",
+          class: "cbi-button",
+          click: function () {
+            noteEditor.hidden = true;
+            noteEditor.style.display = "none";
+          },
+        },
+        "取消",
+      ),
+      noteStatus,
+    ],
+  );
+  function updateTitle() {
+    title.textContent = contactNotes[activeSender] || activeSender;
+    numberLabel.textContent = contactNotes[activeSender]
+      ? activeSender
+      : "短信会话";
+  }
   var thread = E("div", { class: "cpe-sms-thread" });
   var replyInput = E("textarea", {
     rows: "2",
@@ -542,8 +662,25 @@ function smsPreview() {
     [
       E("header", {}, [
         E("div", { class: "cpe-sms-dialog-heading" }, [
-          title,
-          E("p", { class: "cpe-muted" }, "短信会话"),
+          E(
+            "div",
+            {
+              class: "cpe-sms-title-row",
+              style: "display:flex;align-items:center;gap:.5rem;flex-shrink:0",
+            },
+            [
+              title,
+              E(
+                "span",
+                {
+                  style:
+                    "position:relative;display:inline-flex;align-items:center;flex-shrink:0",
+                },
+                [editNote, noteEditor],
+              ),
+            ],
+          ),
+          numberLabel,
         ]),
         E(
           "button",
@@ -590,9 +727,12 @@ function smsPreview() {
   preview.appendChild(list);
 
   function address(message) {
-    return message.type === "sent"
-      ? message.conversation_contact || message.recipient
-      : message.sender;
+    return (
+      message.preview_contact ||
+      (message.type === "sent"
+        ? message.conversation_contact || message.recipient
+        : message.sender)
+    );
   }
 
   function formatSmsTime(message) {
@@ -738,7 +878,7 @@ function smsPreview() {
     messages.forEach(function (message) {
       if (
         message.type !== "received" ||
-        message.sender !== sender ||
+        address(message) !== sender ||
         message.is_read !== false ||
         !message.id ||
         activeWrites.has(message.id)
@@ -759,7 +899,10 @@ function smsPreview() {
 
   function openConversation(sender) {
     activeSender = sender;
-    title.textContent = sender;
+    updateTitle();
+    noteEditor.hidden = true;
+    noteEditor.style.display = "none";
+    noteStatus.textContent = "";
     replyInput.value = "";
     replyStatus.textContent = "";
     renderThread(sender, true);
@@ -782,47 +925,60 @@ function smsPreview() {
     var unreadBySender = new Map();
     var unreadTotal = 0;
     messages.forEach(function (message) {
-      if (
-        message.type === "received" &&
-        message.sender &&
-        !latestBySender.has(message.sender)
-      )
-        latestBySender.set(message.sender, message);
+      var contact = address(message);
+      if (contact && !latestBySender.has(contact))
+        latestBySender.set(contact, message);
       if (
         message.type === "received" &&
         message.sender &&
         message.is_read === false
       ) {
-        unreadBySender.set(
-          message.sender,
-          (unreadBySender.get(message.sender) || 0) + 1,
-        );
+        unreadBySender.set(contact, (unreadBySender.get(contact) || 0) + 1);
         unreadTotal++;
       }
     });
     unreadBadge.hidden = !!state;
     unreadBadge.textContent = unreadTotal ? "未读 " + unreadTotal : "全部已读";
-    var incoming = Array.from(latestBySender.values()).slice(0, 5);
+    var incoming = Array.from(latestBySender.values());
     if (!incoming.length) {
       list.replaceChildren(
-        E(
-          "p",
-          { class: "cpe-muted cpe-sms-empty" },
-          state || "暂无接收到的短信",
-        ),
+        E("p", { class: "cpe-muted cpe-sms-empty" }, state || "暂无短信会话"),
       );
       return;
     }
     list.replaceChildren(
       ...incoming.map(function (message) {
-        var sender = message.sender;
+        var sender = address(message);
         var unread = unreadBySender.get(sender) || 0;
-        var heading = [E("strong", {}, sender)];
+        var heading = contactNotes[sender]
+          ? [
+              E(
+                "strong",
+                { style: "font-size:calc(1em + 1px)" },
+                contactNotes[sender],
+              ),
+              E(
+                "small",
+                { class: "cpe-muted", style: "font-size:calc(.875em + 1px)" },
+                sender,
+              ),
+            ]
+          : [E("strong", { style: "font-size:calc(1em + 1px)" }, sender)];
         if (unread)
           heading.push(
             E("span", { class: "cpe-sms-unread" }, "未读 " + unread),
           );
-        var details = [E("div", { class: "cpe-sms-row-heading" }, heading)];
+        var details = [
+          E(
+            "div",
+            {
+              class: "cpe-sms-row-heading",
+              style:
+                "display:flex;align-items:baseline;justify-content:flex-start;gap:.25rem",
+            },
+            heading,
+          ),
+        ];
         if (visible)
           details.push(
             E("span", { class: "cpe-muted" }, String(message.content || "")),
@@ -853,6 +1009,11 @@ function smsPreview() {
     );
   }
 
+  safe(listContactNotes()).then(function (result) {
+    if (result && result.contacts) contactNotes = result.contacts;
+    render();
+    if (activeSender) updateTitle();
+  });
   render();
   return {
     card: preview,
@@ -860,7 +1021,6 @@ function smsPreview() {
     refresh: function (id) {
       if (id !== modemId) {
         modemId = id;
-        smsMode = undefined;
         pending = false;
         marking = new Set();
         visible = false;
@@ -877,20 +1037,16 @@ function smsPreview() {
         !preview.isConnected
       )
         return;
-      var request = (
-        smsMode === "database_poll" ? safe(syncSms(id)) : Promise.resolve()
-      ).then(function () {
-        return safe(listSms(id, 100, 0));
-      });
+      var request = safe(smsService.listSms(id));
       pending = request;
       request.then(function (result) {
         if (pending !== request || !preview.isConnected) return;
         pending = false;
-        if (result && result.mode) smsMode = result.mode;
-        var next =
-          result && Array.isArray(result.messages) ? result.messages : [];
+        var next = previewMessages(result);
         var nextState =
-          result && Array.isArray(result.messages) ? "" : "暂时无法读取短信";
+          result && Array.isArray(result.conversations)
+            ? ""
+            : "暂时无法读取短信";
         if (
           nextState === state &&
           JSON.stringify(next) === JSON.stringify(messages)
@@ -932,6 +1088,7 @@ function icon(name) {
     external: [
       "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
     ],
+    edit: ["M16 3a2.12 2.12 0 0 1 3 3L8 17l-4 1 1-4Z", "m14 5 3 3"],
     arrowUp: ["M12 19V5", "M5 12l7-7 7 7"],
     pause: ["M6 4h4v16H6z", "M14 4h4v16h-4z"],
     play: ["M6 4l13 8-13 8V4z"],

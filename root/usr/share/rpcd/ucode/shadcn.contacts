@@ -1,0 +1,22 @@
+// Persistent SMS labels, isolated from modem and network configuration.
+'use strict';
+import { readfile, writefile, rename, chmod } from 'fs';
+const path = '/etc/shadcn-sms-contacts.json';
+function load() {
+    try { let data = json(readfile(path) || '{}'); return type(data) == 'object' ? data : {}; }
+    catch (e) { return {}; }
+}
+return { 'shadcn.contacts': {
+    list: { call: function() { return { contacts: load() }; } },
+    set: { args: { contact: '', note: '' }, call: function(req) {
+        let contact = req.args.contact, note = trim(req.args.note);
+        if (!length(contact) || length(contact) > 80 || length(note) > 80)
+            return { error: '号码或备注过长' };
+        let data = load();
+        if (length(note)) data[contact] = note; else delete data[contact];
+        if (writefile(path + '.tmp', sprintf('%J', data)) == null) return { error: '保存失败' };
+        chmod(path + '.tmp', 0600);
+        if (!rename(path + '.tmp', path)) return { error: '保存失败' };
+        return { success: true };
+    } }
+} };
