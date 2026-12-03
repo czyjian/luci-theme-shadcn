@@ -48,7 +48,7 @@ function showSoftwareUpdate(component) {
     { style: "text-align:center", role: "status", "aria-live": "polite" },
     "正在下载...",
   );
-  var fill = E("div", { style: "width:0%" }, E("small", {}, "0%"));
+  var fill = E("div", { style: "width:0%" });
   var progress = E(
     "div",
     {
@@ -60,6 +60,8 @@ function showSoftwareUpdate(component) {
     },
     fill,
   );
+  var percentage = E("div", { style: "text-align:center;margin-bottom:8px" }, "0%");
+  var progressGroup = E("div", {}, [percentage, progress]);
   var close = E(
     "button",
     {
@@ -72,7 +74,7 @@ function showSoftwareUpdate(component) {
   );
   ui.showModal(
     component === "qmodem" ? "更新 QModem" : "更新 luci-theme-shadcn",
-    [title, progress, E("div", { class: "right" }, close)],
+    [title, progressGroup, E("div", { class: "right" }, close)],
   );
   var failures = 0;
   function poll() {
@@ -81,11 +83,11 @@ function showSoftwareUpdate(component) {
         failures = 0;
         var percent = Math.max(0, Math.min(100, Number(data.percent) || 0));
         fill.style.width = percent + "%";
-        fill.firstChild.textContent = percent + "%";
+        percentage.textContent = percent + "%";
         progress.setAttribute("aria-valuenow", String(percent));
         if (data.phase === "complete") {
           title.textContent = "更新完成";
-          progress.remove();
+          progressGroup.remove();
           close.disabled = false;
           close.onclick = function () {
             window.location.reload();
@@ -94,7 +96,7 @@ function showSoftwareUpdate(component) {
         }
         if (data.phase === "failed") {
           title.textContent = data.message || "更新失败，请重试";
-          progress.remove();
+          progressGroup.remove();
           close.disabled = false;
           return;
         }
@@ -108,7 +110,7 @@ function showSoftwareUpdate(component) {
           return;
         }
         title.textContent = "暂时无法读取更新进度，请刷新页面后检查版本";
-        progress.remove();
+        progressGroup.remove();
         close.disabled = false;
       });
   }
@@ -116,7 +118,7 @@ function showSoftwareUpdate(component) {
     .then(function (result) {
       if (result && result.busy) {
         title.textContent = "有其他更新任务正在进行，请稍后重试";
-        progress.remove();
+        progressGroup.remove();
         close.disabled = false;
         return;
       }
@@ -124,7 +126,7 @@ function showSoftwareUpdate(component) {
     })
     .catch(function () {
       title.textContent = "无法启动更新，请刷新页面后重试";
-      progress.remove();
+      progressGroup.remove();
       close.disabled = false;
     });
 }

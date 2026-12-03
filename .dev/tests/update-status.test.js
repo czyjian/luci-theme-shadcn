@@ -95,11 +95,14 @@ for (const component of ["theme", "qmodem"])
     };
     await flush();
     assert.equal(modal[0].textContent, "正在下载...");
-    assert.equal(modal[1].attrs["aria-valuenow"], "42");
+    assert.equal(modal[1].children[1].attrs["aria-valuenow"], "42");
+    assert.equal(modal[1].children[0].textContent, "42%");
+    assert.equal(modal[1].children[1].attrs.title, undefined);
+    assert.equal(modal[1].children[1].children[0].children.length, 0);
     pending.shift()();
     await flush();
     assert.equal(modal[0].textContent, "正在安装...");
-    assert.equal(modal[1].attrs["aria-valuenow"], "65");
+    assert.equal(modal[1].children[1].attrs["aria-valuenow"], "65");
     pending.shift()();
     await flush();
     assert.equal(modal[0].textContent, "更新完成");
