@@ -6,6 +6,8 @@
 "require network";
 "require fs";
 "require view.shadcn.updates as updates";
+"require view.shadcn.connections as connections";
+"require view.shadcn.wireless as wireless";
 
 var info = rpc.declare({ object: "system", method: "info" });
 var board = rpc.declare({ object: "system", method: "board" });
@@ -906,6 +908,7 @@ function smsPreview() {
 }
 function icon(name) {
   var paths = {
+    signal: ["M4 18v3M9 13v8M14 8v13M19 3v18"],
     antenna: [
       "M12 9v13M8 22h8M8 3a7 7 0 0 0 0 10M16 3a7 7 0 0 1 0 10M4 1a11 11 0 0 0 0 14M20 1a11 11 0 0 1 0 14",
     ],
@@ -995,7 +998,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1",
+        "-hero-layout-1-wireless-3",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet) return Promise.resolve();
@@ -1628,6 +1631,7 @@ return view.extend({
       refresh();
     });
     var sms = smsPreview();
+    var connectionDialog = connections.create();
     var clientsCard = E("div"),
       interfacesCard = E("div");
     var lowerGrid = E("div", { class: "cpe-bottom-grid" }, [
@@ -1653,6 +1657,7 @@ return view.extend({
         updates.render(),
       ]),
       sms.dialog,
+      connectionDialog.dialog,
     );
     function paint(r, id, loaded) {
       if (loaded) {
@@ -1663,6 +1668,7 @@ return view.extend({
       var countText = String(r[6] == null ? "" : r[6]).trim();
       var connectionCount = /^\d+$/.test(countText) ? Number(countText) : null;
       var neighborResult = r[7];
+      var wifiItems = r[9];
       var modemData = r[4] || [null, null, null, null];
       var snapshot = modemData[3];
       if (
@@ -1897,6 +1903,84 @@ return view.extend({
         ],
         "cpe-signals",
       );
+      var wifi = card(
+        "无线网络",
+        [
+          E(
+            "div",
+            { class: "cpe-wireless-list" },
+            Array.isArray(wifiItems) && wifiItems.length
+              ? wifiItems.map(function (item) {
+                  return E("div", { class: "cpe-wireless-network" }, [
+                    E("span", { class: "cpe-wireless-band" }, item.band),
+                    E("div", { class: "cpe-wireless-info" }, [
+                      E("div", { class: "cpe-wireless-name" }, [
+                        E("strong", {}, item.ssid),
+                        E("span", { class: "cpe-muted" }, item.security),
+                      ]),
+                      E("small", { class: "cpe-muted" }, item.detail),
+                    ]),
+                    E("div", { class: "cpe-wireless-status" }, [
+                      E(
+                        "span",
+                        { class: "cpe-muted cpe-wireless-count" },
+                        item.clients == null ? "— 台" : item.clients + " 台",
+                      ),
+                      E(
+                        "span",
+                        {
+                          class: "cpe-wireless-reading",
+                          title:
+                            "信号/噪声：" +
+                            (item.signal == null ? "—" : item.signal) +
+                            " / " +
+                            (item.noise == null ? "—" : item.noise) +
+                            " dBm",
+                          "aria-label":
+                            "信号/噪声：" +
+                            (item.signal == null ? "—" : item.signal) +
+                            " / " +
+                            (item.noise == null ? "—" : item.noise) +
+                            " dBm",
+                        },
+                        [
+                          icon("signal"),
+                          item.signal == null ? "— dBm" : item.signal + " dBm",
+                        ],
+                      ),
+                    ]),
+                  ]);
+                })
+              : [
+                  E(
+                    "p",
+                    { class: "cpe-muted" },
+                    wifiItems == null
+                      ? loaded
+                        ? "暂时无法读取无线网络"
+                        : "正在读取无线网络…"
+                      : "无线网络未启用",
+                  ),
+                ],
+          ),
+        ],
+        "cpe-wireless",
+      );
+      wifi.querySelector(".cpe-card-heading").appendChild(
+        E(
+          "a",
+          {
+            href: L.url("admin", "network", "wireless"),
+            class: "cpe-manage",
+            "aria-label": "管理无线网络",
+          },
+          icon("external"),
+        ),
+      );
+      var signalColumn = E("div", { class: "cpe-signal-column" }, [
+        signals,
+        wifi,
+      ]);
       var memory = sys.memory || {},
         mem = memory.total
           ? 100 *
@@ -1950,6 +2034,19 @@ return view.extend({
             icon(["traffic", "link", "cpu", "clock"][index]),
           ),
         );
+      });
+      var connectionCard = stats.children[1];
+      connectionCard.classList.add("cpe-connections-trigger");
+      connectionCard.setAttribute("role", "button");
+      connectionCard.setAttribute("tabindex", "0");
+      connectionCard.setAttribute("aria-label", "查看实时连接详情");
+      connectionCard.querySelector("small").textContent = "查看连接详情 →";
+      connectionCard.addEventListener("click", connectionDialog.open);
+      connectionCard.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          connectionDialog.open();
+        }
       });
       var clients = card("已连接设备", [
         E(
@@ -2078,7 +2175,7 @@ return view.extend({
         hero,
         stats,
         speed,
-        signals,
+        signalColumn,
       );
       clientsCard.replaceWith(clients);
       interfacesCard.replaceWith(interfaces);
@@ -2121,6 +2218,7 @@ return view.extend({
         safe(fs.read("/proc/sys/net/netfilter/nf_conntrack_count")),
         safe(fs.exec("/sbin/ip", ["-j", "neigh", "show"])),
         safe(fs.read("/proc/stat")),
+        safe(wireless.load()),
       ]).then(function (r) {
         if (ticket !== generation || !root.isConnected) return;
         paint(r, id, true);

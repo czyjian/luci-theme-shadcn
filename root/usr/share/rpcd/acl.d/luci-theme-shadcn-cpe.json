@@ -36,6 +36,12 @@
         "shadcn.update": [
           "inventory",
           "check"
+        ],
+        "shadcn.connections": [
+          "snapshot"
+        ],
+        "iwinfo": [
+          "assoclist"
         ]
       },
       "uci": [

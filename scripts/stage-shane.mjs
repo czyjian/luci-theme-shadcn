@@ -15,6 +15,8 @@ const content = (s) =>
     .replaceAll("themes/shadcn", "themes/shadcn-shane")
     .replaceAll("shadcn/cpe", "shadcn-shane/cpe")
     .replaceAll("view.shadcn.updates", "view.shadcn-shane.updates")
+    .replaceAll("view.shadcn.connections", "view.shadcn-shane.connections")
+    .replaceAll("view.shadcn.wireless", "view.shadcn-shane.wireless")
     .replaceAll("menu-shadcn", "menu-shadcn-shane")
     .replaceAll("notifications-shadcn", "notifications-shadcn-shane")
     .replaceAll("sidebar-shadcn", "sidebar-shadcn-shane")

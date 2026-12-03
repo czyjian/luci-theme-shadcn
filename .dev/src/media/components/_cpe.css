@@ -573,3 +573,192 @@ body:has(.cpe-dashboard) .content-card {
 .cpe-dashboard .cpe-footer-copyright {
   @apply text-muted-foreground min-w-0 flex-1 px-2 text-center text-sm leading-relaxed break-words max-md:order-last max-md:basis-full max-md:px-0;
 }
+
+.cpe-dashboard {
+  .cpe-connections-trigger {
+    @apply hover:bg-muted focus-visible:outline-primary cursor-pointer transition-colors focus-visible:outline-2;
+  }
+  .cpe-connections-dialog {
+    @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto max-h-[90dvh] w-[min(72rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-3xl border p-0 shadow-sm outline-none;
+    &[open] {
+      @apply flex flex-col;
+    }
+    &::backdrop {
+      @apply bg-black/40;
+    }
+    header {
+      @apply border-border flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-6 py-4;
+    }
+    h3 {
+      @apply m-0 text-base font-semibold;
+    }
+    .cpe-connection-heading,
+    .cpe-connection-actions {
+      @apply flex items-center gap-3;
+    }
+    .cpe-connection-heading > span {
+      @apply text-xs;
+    }
+    footer {
+      @apply border-border text-muted-foreground shrink-0 border-t px-6 py-3 text-xs;
+    }
+    .cpe-connection-content {
+      @apply min-h-0 overflow-y-auto overscroll-contain p-5;
+    }
+    .cpe-connection-summary {
+      @apply grid grid-cols-4 gap-3 max-md:grid-cols-2;
+    }
+    .cpe-connection-summary > div {
+      @apply border-border bg-muted/40 flex min-w-0 flex-col gap-2 rounded-xl border p-4;
+    }
+    .cpe-connection-summary strong {
+      @apply text-2xl font-semibold;
+    }
+    .cpe-connection-summary small,
+    .cpe-connection-summary span {
+      @apply text-xs;
+    }
+    .cpe-connection-content > p {
+      @apply mt-5 mb-2 text-xs;
+    }
+    .cpe-connection-devices {
+      @apply flex gap-2 overflow-x-auto pb-2;
+    }
+    .cpe-connection-device {
+      @apply border-border bg-panel-bg text-foreground hover:bg-muted flex min-w-36 shrink-0 flex-col items-start gap-2 rounded-xl border px-3 py-3 text-sm;
+    }
+    .cpe-connection-device span {
+      @apply max-w-48 truncate;
+    }
+    .cpe-connection-device.is-selected {
+      @apply border-primary bg-primary-a10;
+    }
+    .cpe-connection-filters {
+      @apply my-4 flex flex-wrap gap-2;
+    }
+    .cpe-connection-filters select {
+      @apply w-auto min-w-28;
+    }
+    .cpe-connection-filters input {
+      @apply ml-auto w-72 max-md:ml-0 max-md:w-full;
+    }
+    .cpe-connection-table {
+      @apply max-h-[45dvh] overflow-auto rounded-xl;
+    }
+    table {
+      @apply m-0 w-full min-w-[48rem] text-sm;
+    }
+    thead {
+      @apply bg-muted sticky top-0 z-10;
+    }
+    th {
+      @apply text-muted-foreground text-left text-xs font-medium whitespace-nowrap;
+    }
+    th,
+    td {
+      @apply border-border border-b px-3 py-3;
+    }
+    td {
+      @apply align-middle;
+    }
+    td strong {
+      @apply block max-w-60 truncate text-sm font-medium;
+    }
+    td small {
+      @apply mt-1 block text-xs break-all;
+    }
+    .cpe-connection-destination {
+      @apply min-w-44 break-all;
+    }
+    td:nth-last-child(-n + 3) {
+      @apply whitespace-nowrap;
+    }
+    .cpe-connection-protocol {
+      @apply bg-muted text-muted-foreground rounded-md px-2 py-1 text-xs font-medium;
+    }
+  }
+}
+
+.cpe-dashboard {
+  .cpe-signal-column {
+    @apply mb-4 grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-4;
+    > .cpe-card {
+      @apply mb-0 min-h-0;
+    }
+    .cpe-signals {
+      @apply px-5 py-4;
+    }
+    .cpe-signals .cpe-card-heading {
+      @apply mb-3;
+    }
+    .cpe-signal-grid {
+      @apply mb-3 gap-2;
+    }
+    .cpe-signal-grid > div {
+      @apply p-2;
+    }
+    .cpe-signal-grid .cpe-metric {
+      @apply grid grid-cols-[auto_1fr] items-baseline gap-x-1 gap-y-1;
+    }
+    .cpe-signal-grid .cpe-metric > span {
+      @apply col-span-2;
+    }
+    .cpe-signal-grid progress {
+      @apply mt-2;
+    }
+    .cpe-signals > .cpe-detail {
+      @apply py-1.5;
+    }
+    .cpe-sensor-row {
+      @apply mt-2;
+    }
+    .cpe-wireless {
+      @apply px-5 py-4;
+    }
+    .cpe-wireless .cpe-card-heading {
+      @apply mb-3;
+    }
+    .cpe-wireless-list {
+      @apply max-h-36 space-y-2 overflow-y-auto;
+    }
+    .cpe-wireless-list > p {
+      @apply my-0 text-sm;
+    }
+    .cpe-wireless-network {
+      @apply bg-muted-a30 flex items-center gap-3 rounded-xl px-3 py-2.5;
+    }
+    .cpe-wireless-band {
+      @apply bg-primary-a10 text-primary shrink-0 rounded-lg px-2 py-1 text-xs font-medium;
+    }
+    .cpe-wireless-info {
+      @apply min-w-0 flex-1;
+    }
+    .cpe-wireless-name {
+      @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1;
+    }
+    .cpe-wireless-name strong {
+      @apply truncate text-sm font-medium;
+    }
+    .cpe-wireless-name > span {
+      @apply text-xs;
+    }
+    .cpe-wireless-info small {
+      @apply mt-1 block text-xs;
+    }
+    .cpe-wireless-count {
+      @apply shrink-0 text-xs whitespace-nowrap;
+    }
+  }
+}
+
+.cpe-dashboard .cpe-signal-column {
+  .cpe-wireless-status {
+    @apply flex shrink-0 flex-col items-end gap-1;
+  }
+  .cpe-wireless-reading {
+    @apply border-border bg-muted text-foreground inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs whitespace-nowrap;
+  }
+  .cpe-wireless-reading .cpe-glyph {
+    @apply text-muted-foreground h-3 w-3;
+  }
+}
