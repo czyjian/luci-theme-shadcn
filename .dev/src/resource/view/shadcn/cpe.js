@@ -1156,7 +1156,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -2066,21 +2066,19 @@ return view.extend({
         "cpe-signals",
       );
       if (loaded) cellularDrawer.update(r[6], r[5], name);
-      signals.setAttribute("role", "button");
-      signals.setAttribute("tabindex", "0");
-      signals.setAttribute("aria-label", "查看蜂窝网络详情");
-      signals.setAttribute("aria-haspopup", "dialog");
-      signals.classList.add("cpe-cellular-trigger");
-      signals.addEventListener("click", cellularDrawer.open);
-      signals.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          cellularDrawer.open();
-        }
-      });
-      signals
-        .querySelector(".cpe-card-heading")
-        .append(E("span", { class: "cpe-muted", "aria-hidden": "true" }, "›"));
+      signals.querySelector(".cpe-card-heading").append(
+        E(
+          "button",
+          {
+            type: "button",
+            class: "topbar-icon-btn",
+            title: "查看蜂窝网络详情",
+            "aria-label": "查看蜂窝网络详情",
+            click: cellularDrawer.open,
+          },
+          "›",
+        ),
+      );
       var wifi = card(
         "无线网络",
         [
@@ -2214,18 +2212,21 @@ return view.extend({
         );
       });
       var connectionCard = stats.children[1];
-      connectionCard.classList.add("cpe-connections-trigger");
-      connectionCard.setAttribute("role", "button");
-      connectionCard.setAttribute("tabindex", "0");
-      connectionCard.setAttribute("aria-label", "查看实时连接详情");
-      connectionCard.querySelector("small").textContent = "查看连接详情 →";
-      connectionCard.addEventListener("click", connectionDialog.open);
-      connectionCard.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          connectionDialog.open();
-        }
-      });
+      connectionCard.classList.add("cpe-connections-card");
+      connectionCard.querySelector("small").replaceWith(
+        E("small", {}, [
+          E(
+            "button",
+            {
+              type: "button",
+              class: "cpe-connections-trigger",
+              click: connectionDialog.open,
+              "aria-label": "查看实时连接详情",
+            },
+            "查看连接详情 →",
+          ),
+        ]),
+      );
       var clients = card("已连接设备", [
         E(
           "div",

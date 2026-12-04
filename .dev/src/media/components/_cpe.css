@@ -602,8 +602,11 @@ body:has(.cpe-dashboard) .content-card {
 }
 
 .cpe-dashboard {
+  .cpe-connections-card:hover {
+    @apply border-border;
+  }
   .cpe-connections-trigger {
-    @apply hover:bg-muted focus-visible:outline-primary cursor-pointer transition-colors focus-visible:outline-2;
+    @apply text-muted-foreground hover:bg-muted focus-visible:outline-primary m-0 inline-flex min-h-0 w-fit cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-1 text-inherit shadow-none transition-colors focus-visible:outline-2;
   }
   .cpe-connections-dialog {
     @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto max-h-[90dvh] w-[min(72rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-3xl border p-0 shadow-sm outline-none;
