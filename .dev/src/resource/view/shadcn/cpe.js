@@ -64,7 +64,7 @@ function mergeHistory(previous, samples, now) {
     .slice(-60);
 }
 // Merge real browser and router samples; navigation must not create gaps.
-function mergeRealtimeHistory(previous, samples, now) {
+function mergeRealtimeHistory(previous, samples, now, retention = 65) {
   var points = new Map();
   (previous || []).concat(samples || []).forEach(function (p) {
     if (
@@ -87,18 +87,19 @@ function mergeRealtimeHistory(previous, samples, now) {
     return a.time - b.time;
   });
   // Retain two predecessors for the boundary segment and its curve tangent.
-  while (sorted.length > 2 && sorted[2].time < now - 65) sorted.shift();
-  if (!sorted.length || sorted[sorted.length - 1].time < now - 65) return [];
+  while (sorted.length > 2 && sorted[2].time < now - retention) sorted.shift();
+  if (!sorted.length || sorted[sorted.length - 1].time < now - retention)
+    return [];
   while (
     sorted.length > 1 &&
-    sorted[0].time < now - 65 &&
+    sorted[0].time < now - retention &&
     sorted[1].time - sorted[0].time > 30
   )
     sorted.shift();
-  return sorted.slice(-72);
+  return sorted.slice(-(retention + 7));
 }
 // Clip real samples to the visible range, including exact boundary intersections.
-function chartViewport(points, now, frozenRight) {
+function chartViewport(points, now, frozenRight, seconds = 59) {
   if (!points.length) return null;
   var right = Math.max(
     points[0].time,
@@ -107,7 +108,7 @@ function chartViewport(points, now, frozenRight) {
       points[points.length - 1].time,
     ),
   );
-  var left = Math.max(points[0].time, right - 59),
+  var left = Math.max(points[0].time, right - seconds),
     span = Math.max(1, right - left);
   var groups = [];
   points.forEach(function (p, i) {
@@ -183,7 +184,7 @@ function curvePath(points, key) {
 }
 function nextChartScale(current, target, elapsed) {
   var dt = Math.max(0, Math.min(100, elapsed));
-  var duration = target > current ? 200 : 1200;
+  var duration = (target > current ? 200 : 1200) / 1.2;
   return current + (target - current) * (1 - Math.exp(-dt / duration));
 }
 // Keep the animated SVG mounted while slower dashboard cards refresh.
@@ -1156,7 +1157,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -1221,9 +1222,19 @@ return view.extend({
       cpuPercent = null;
 
     function createLiveSpeed() {
+      var range = "1m";
+      function liveViewport(points, now, right) {
+        return chartViewport(
+          points,
+          now,
+          right,
+          range === "1m" ? 59 : range === "3m" ? 179 : 899,
+        );
+      }
+
       var rxM = metric("↓ 下载", "—", "Mbps"),
         txM = metric("↑ 上传", "—", "Mbps"),
-        ifM = metric("监测接口", "—", "最近 60 个采样点");
+        ifM = metric("监测接口", "—", "最近 1 分钟");
       var rxVal = rxM.querySelector("strong"),
         txVal = txM.querySelector("strong"),
         ifaceVal = ifM.querySelector("strong");
@@ -1291,7 +1302,7 @@ return view.extend({
       }
       function showSample(fraction) {
         var samples = rtPaused && pausedHistory ? pausedHistory : rtHistory;
-        var viewport = chartViewport(
+        var viewport = liveViewport(
           samples,
           Date.now() / 1000,
           rtPaused ? pausedRightSec : null,
@@ -1406,6 +1417,41 @@ return view.extend({
         "cpe-traffic",
       );
 
+      var rangeTabs = E("div", {
+        class: "cpe-range-tabs",
+        role: "group",
+        "aria-label": "流量时间范围",
+      });
+      [
+        ["1m", "1 分钟"],
+        ["3m", "3 分钟"],
+        ["15m", "15 分钟"],
+      ].forEach(function (entry) {
+        var button = E(
+          "button",
+          {
+            type: "button",
+            "aria-pressed": String(range === entry[0]),
+            click: function () {
+              range = entry[0];
+              Array.from(rangeTabs.children).forEach(function (b) {
+                b.setAttribute("aria-pressed", String(b === button));
+              });
+              ifM.querySelector("small").textContent =
+                "最近 " +
+                (range === "1m"
+                  ? "1 分钟"
+                  : range === "3m"
+                    ? "3 分钟"
+                    : "15 分钟");
+              hideTooltip();
+            },
+          },
+          entry[1],
+        );
+        rangeTabs.append(button);
+      });
+
       var rtPaused = false,
         pausedRightSec = null,
         pausedHistory = null;
@@ -1447,7 +1493,11 @@ return view.extend({
           restoreTrafficHistory().finally(sampleTraffic);
         }
       });
-      cardEl.querySelector(".cpe-card-heading").appendChild(pauseBtn);
+      cardEl
+        .querySelector(".cpe-card-heading")
+        .append(
+          E("div", { class: "cpe-range-controls" }, [pauseBtn, rangeTabs]),
+        );
 
       var lastMaxTxt = "",
         lastMidTxt = "",
@@ -1472,7 +1522,7 @@ return view.extend({
           return;
         }
         if (!rtPaused && !document.hidden && rtHistory.length) {
-          var viewport = chartViewport(rtHistory, Date.now() / 1000);
+          var viewport = liveViewport(rtHistory, Date.now() / 1000);
           var leftSec = viewport.left;
           var targetMax = 125000;
           for (var i = 0; i < rtHistory.length; i++) {
@@ -1639,6 +1689,7 @@ return view.extend({
               rtHistory,
               [{ time: now, rx: rx, tx: tx }],
               now,
+              905,
             );
             try {
               sessionStorage.setItem(
@@ -1679,6 +1730,7 @@ return view.extend({
               rtHistory,
               snapshot.live,
               Date.now() / 1000,
+              905,
             );
           })
           .finally(function () {
@@ -2012,7 +2064,7 @@ return view.extend({
           if (Array.isArray(cached)) rtHistory = cached;
         } catch (e) {}
       }
-      rtHistory = mergeRealtimeHistory(rtHistory, history, nowSec);
+      rtHistory = mergeRealtimeHistory(rtHistory, history, nowSec, 905);
       if (!liveSpeed.paused() && rx != null)
         liveSpeed.rxVal.textContent = ((rx * 8) / 1e6).toFixed(2);
       if (!liveSpeed.paused() && tx != null)

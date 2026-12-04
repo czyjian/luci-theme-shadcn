@@ -844,3 +844,24 @@ body:has(.cpe-dashboard) .content-card {
     }
   }
 }
+
+.cpe-dashboard {
+  .cpe-traffic [hidden] {
+    @apply hidden;
+  }
+  .cpe-range-controls {
+    @apply flex flex-wrap items-center justify-end gap-3;
+  }
+  .cpe-range-tabs {
+    @apply bg-muted inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg p-1;
+  }
+  .cpe-range-tabs button {
+    @apply text-muted-foreground hover:text-foreground m-0 min-h-0 cursor-pointer rounded-md border border-transparent bg-transparent px-3 py-1.5 text-sm whitespace-nowrap shadow-none transition-colors;
+    &[aria-pressed="true"] {
+      @apply border-border bg-panel-bg text-foreground shadow-xs;
+    }
+    &:focus-visible {
+      @apply outline-ring outline-2;
+    }
+  }
+}

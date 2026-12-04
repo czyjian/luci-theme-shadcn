@@ -58,8 +58,8 @@ function fixture(currentReply) {
           ];
         })
         .find((x) =>
-          selector === "strong"
-            ? x.tag === "strong"
+          !selector.startsWith(".")
+            ? x.tag === selector
             : x.attrs.class === selector.slice(1),
         );
     }
@@ -234,4 +234,27 @@ test("animation frames reuse SVG geometry instead of rebuilding every path", asy
   );
   const plot = f.nodes.find((n) => n.tag === "g");
   assert(plot.writes.transform >= 120);
+});
+
+test("time range controls preserve sampling and select only 1, 3 and 15 minutes", async () => {
+  const f = fixture();
+  const tabs = f.nodes.find((n) => n.attrs.class === "cpe-range-tabs");
+  assert.deepEqual(
+    tabs.children.map((n) => n.children[0]),
+    ["1 分钟", "3 分钟", "15 分钟"],
+  );
+  for (const index of [1, 2, 0]) {
+    tabs.children[index].attrs.click();
+    assert.equal(tabs.children[index].attrs["aria-pressed"], "true");
+    assert.equal(
+      tabs.children.filter((n) => n.attrs["aria-pressed"] === "true").length,
+      1,
+    );
+  }
+  f.api.start();
+  f.root.isConnected = true;
+  f.frame();
+  await settle();
+  f.frame();
+  assert(f.path());
 });
