@@ -479,10 +479,10 @@ body:has(.cpe-dashboard) .content-card {
     @apply flex min-w-0 flex-col overflow-hidden p-0;
   }
   .cpe-bottom-grid .cpe-card-heading {
-    @apply border-border m-0 min-h-16 shrink-0 border-b px-5 py-4;
+    @apply m-0 min-h-0 shrink-0 border-0 px-5 pt-4 pb-2;
   }
   .cpe-bottom-grid .cpe-list {
-    @apply flex flex-col gap-2 p-3;
+    @apply flex flex-col gap-2 px-3 pt-1 pb-3;
   }
   .cpe-client,
   .cpe-interface {
@@ -508,7 +508,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply text-sm font-medium;
   }
   .cpe-sms-list {
-    @apply gap-2 p-3;
+    @apply gap-2 px-3 pt-1 pb-3;
   }
   .cpe-sms-list button {
     @apply bg-muted-a30 hover:bg-muted flex items-center gap-3 rounded-xl border-0 px-3 py-3 text-left;
@@ -864,4 +864,8 @@ body:has(.cpe-dashboard) .content-card {
       @apply outline-ring outline-2;
     }
   }
+}
+
+.cpe-dashboard .cpe-card > .cpe-card-heading > h3 {
+  @apply m-0! flex min-h-8 items-center border-0! p-0! text-[1.25rem]! leading-7! font-semibold;
 }
