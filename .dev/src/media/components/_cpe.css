@@ -207,25 +207,28 @@
       @apply border-border flex shrink-0 items-center justify-between gap-4 border-b px-6 py-5;
     }
     .cpe-sms-title-row {
-      @apply flex items-center gap-2 max-md:items-start;
+      @apply flex items-start gap-2;
+      h3 {
+        @apply max-w-[40%] shrink-0;
+      }
     }
     .cpe-sms-note-anchor {
-      @apply relative inline-flex shrink-0 items-center max-md:min-w-0 max-md:flex-1;
+      @apply inline-flex min-w-0 flex-1 items-start;
     }
     .cpe-sms-note-editor[hidden] {
       @apply hidden;
     }
     .cpe-sms-note-editor:not([hidden]) {
-      @apply absolute top-1/2 left-0 z-1 m-0 flex min-w-0 -translate-y-1/2 items-center gap-1 whitespace-nowrap max-md:static max-md:ml-0 max-md:w-full max-md:translate-y-0 max-md:flex-wrap;
+      @apply m-0 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1;
       input {
-        @apply m-0 w-[12em] min-w-0 max-md:w-full max-md:basis-full;
+        @apply m-0 w-[12em] max-w-full min-w-0;
       }
       button {
         @apply m-0 shrink-0;
       }
     }
     .cpe-sms-dialog-heading {
-      @apply min-w-0 max-md:flex-1;
+      @apply min-w-0 flex-1;
     }
     h3 {
       @apply m-0 text-base font-semibold break-all;

@@ -1156,10 +1156,11 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
-  if (existing && existing.sheet) return Promise.resolve();
+  if (existing && existing.sheet && existing.getAttribute("href") === href)
+    return Promise.resolve();
   if (cpeCssState && cpeCssState.href === href) return cpeCssState.promise;
   var linkEl =
     existing ||
