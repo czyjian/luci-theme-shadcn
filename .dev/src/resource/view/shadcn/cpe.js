@@ -187,6 +187,16 @@ function nextChartScale(current, target, elapsed) {
   var duration = (target > current ? 200 : 1200) / 1.2;
   return current + (target - current) * (1 - Math.exp(-dt / duration));
 }
+// A range change has a bounded transition even when peaks differ by orders of magnitude.
+function rangeChartScale(from, target, elapsed) {
+  var progress = Math.max(0, Math.min(1, elapsed / 250));
+  if (progress === 1) return target;
+  var eased = 1 - Math.pow(1 - progress, 3);
+  return Math.exp(
+    Math.log(Math.max(1, from)) +
+      (Math.log(Math.max(1, target)) - Math.log(Math.max(1, from))) * eased,
+  );
+}
 // Keep the animated SVG mounted while slower dashboard cards refresh.
 function replaceLiveCards(container, previous, hero, stats, speed, signals) {
   if (!previous) {
@@ -1222,7 +1232,8 @@ return view.extend({
       cpuPercent = null;
 
     function createLiveSpeed() {
-      var range = "1m";
+      var range = "1m",
+        rangeTransition = null;
       function liveViewport(points, now, right) {
         return chartViewport(
           points,
@@ -1433,6 +1444,8 @@ return view.extend({
             type: "button",
             "aria-pressed": String(range === entry[0]),
             click: function () {
+              if (range !== entry[0])
+                rangeTransition = { from: displayMax, start: Date.now() };
               range = entry[0];
               Array.from(rangeTabs.children).forEach(function (b) {
                 b.setAttribute("aria-pressed", String(b === button));
@@ -1541,6 +1554,15 @@ return view.extend({
                   targetMax,
                   frameTime - lastFrameTime,
                 );
+          if (rangeTransition) {
+            displayMax = rangeChartScale(
+              rangeTransition.from,
+              targetMax,
+              frameTime - rangeTransition.start,
+            );
+            if (frameTime - rangeTransition.start >= 250)
+              rangeTransition = null;
+          }
           lastFrameTime = frameTime;
 
           var groupKey = viewport.curveSegments
@@ -1761,6 +1783,7 @@ return view.extend({
           return rtPaused;
         },
         reset: function () {
+          rangeTransition = null;
           rtPaused = false;
           pausedHistory = null;
           pausedRightSec = null;
