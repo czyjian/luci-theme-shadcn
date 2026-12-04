@@ -1516,7 +1516,8 @@ return view.extend({
         lastMidTxt = "",
         lastCapTxt = "",
         lastStartTxt = "",
-        lastFrameTime = null;
+        lastFrameTime = null,
+        lastTargetMax = null;
       var geometryHistory = null,
         geometryGroups = "",
         pathOrigin = 0,
@@ -1546,6 +1547,14 @@ return view.extend({
             }
           }
           var frameTime = Date.now();
+          // Peaks leaving the visible window should not keep the remaining curve flattened.
+          if (
+            lastTargetMax != null &&
+            targetMax < lastTargetMax &&
+            !rangeTransition
+          )
+            rangeTransition = { from: displayMax, start: frameTime };
+          lastTargetMax = targetMax;
           displayMax =
             lastFrameTime == null
               ? targetMax
@@ -1797,6 +1806,7 @@ return view.extend({
           startTimeEl.textContent = "等待采样";
           lastStartTxt = "";
           lastFrameTime = null;
+          lastTargetMax = null;
           lastStartSecond = null;
           geometryHistory = null;
         },
