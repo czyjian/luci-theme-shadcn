@@ -28,11 +28,14 @@
   .cpe-hero {
     @apply flex flex-wrap items-center gap-4 px-5 py-4;
   }
-  .cpe-hero h3 {
-    @apply mb-1 text-[1.375rem] tracking-tight;
+  .cpe-hero .cpe-device > h3 {
+    @apply mb-1 text-[1.4375rem]! tracking-tight;
   }
   .cpe-device {
     @apply mr-auto;
+  }
+  .cpe-hero .cpe-device > .cpe-muted {
+    @apply text-[1.0625rem];
   }
   .cpe-identity {
     @apply mr-auto min-w-0;
@@ -354,7 +357,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply flex items-center gap-7 max-md:w-full max-md:gap-5;
   }
   .cpe-hero .cpe-detail {
-    @apply gap-1.5 py-0;
+    @apply gap-1.5 py-0 text-[0.9375rem];
   }
   .cpe-glyph {
     @apply inline-flex h-4 w-4 shrink-0 items-center justify-center;
