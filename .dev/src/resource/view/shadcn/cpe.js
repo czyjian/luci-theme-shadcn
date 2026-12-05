@@ -1445,7 +1445,11 @@ return view.extend({
             "aria-pressed": String(range === entry[0]),
             click: function () {
               if (range !== entry[0])
-                rangeTransition = { from: displayMax, start: Date.now() };
+                rangeTransition = {
+                  from: displayMax,
+                  start: null,
+                  reveal: true,
+                };
               range = entry[0];
               Array.from(rangeTabs.children).forEach(function (b) {
                 b.setAttribute("aria-pressed", String(b === button));
@@ -1535,12 +1539,21 @@ return view.extend({
           stop();
           return;
         }
-        if (!rtPaused && !document.hidden && rtHistory.length) {
-          var viewport = liveViewport(rtHistory, Date.now() / 1000);
+        var samples = rtPaused && pausedHistory ? pausedHistory : rtHistory;
+        if (
+          (!rtPaused || (rangeTransition && rangeTransition.reveal)) &&
+          !document.hidden &&
+          samples.length
+        ) {
+          var viewport = liveViewport(
+            samples,
+            Date.now() / 1000,
+            rtPaused ? pausedRightSec : null,
+          );
           var leftSec = viewport.left;
           var targetMax = 125000;
-          for (var i = 0; i < rtHistory.length; i++) {
-            var p = rtHistory[i];
+          for (var i = 0; i < samples.length; i++) {
+            var p = samples[i];
             if (p.time >= leftSec - 2) {
               if (p.rx > targetMax) targetMax = p.rx;
               if (p.tx > targetMax) targetMax = p.tx;
@@ -1563,7 +1576,18 @@ return view.extend({
                   targetMax,
                   frameTime - lastFrameTime,
                 );
-          if (rangeTransition) {
+          var revealScale = 1;
+          if (rangeTransition && rangeTransition.reveal) {
+            if (rangeTransition.start == null)
+              rangeTransition.start = frameTime;
+            var progress = Math.min(
+              1,
+              Math.max(0, (frameTime - rangeTransition.start) / 250),
+            );
+            revealScale = 1 - Math.pow(1 - progress, 3);
+            displayMax = targetMax;
+            if (progress === 1) rangeTransition = null;
+          } else if (rangeTransition) {
             displayMax = rangeChartScale(
               rangeTransition.from,
               targetMax,
@@ -1579,8 +1603,8 @@ return view.extend({
               return g[0].time;
             })
             .join(",");
-          if (geometryHistory !== rtHistory || geometryGroups !== groupKey) {
-            geometryHistory = rtHistory;
+          if (geometryHistory !== samples || geometryGroups !== groupKey) {
+            geometryHistory = samples;
             geometryGroups = groupKey;
             pathOrigin = leftSec;
             pathSpan = viewport.span;
@@ -1640,7 +1664,7 @@ return view.extend({
             txLine.setAttribute("d", txLines.join(" "));
           }
           var scaleX = pathSpan / viewport.span,
-            scaleY = pathMax / displayMax;
+            scaleY = (pathMax / displayMax) * revealScale;
           plot.setAttribute(
             "transform",
             "translate(" +
