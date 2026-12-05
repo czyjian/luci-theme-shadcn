@@ -887,3 +887,18 @@ body:has(.cpe-dashboard) .content-card {
 .cpe-dashboard .cpe-card > .cpe-card-heading > h3 {
   @apply m-0! flex min-h-8 items-center border-0! p-0! text-[1.25rem]! leading-7! font-semibold;
 }
+
+.cpe-dashboard {
+  .cpe-interface-trigger {
+    @apply hover:bg-muted focus-visible:outline-ring w-full cursor-pointer text-left shadow-none focus-visible:outline-2;
+  }
+  .cpe-interface-trigger .cpe-interface-label {
+    @apply min-w-0 flex-1;
+  }
+  .cpe-interface-drawer dd {
+    @apply [overflow-wrap:anywhere];
+  }
+  .cpe-interface-drawer .cpe-cellular-body > a {
+    @apply mt-4 inline-flex no-underline!;
+  }
+}

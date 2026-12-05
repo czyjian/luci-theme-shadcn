@@ -1153,6 +1153,137 @@ function link(label, path) {
     label + " ↗",
   );
 }
+var interfaceDump = rpc.declare({
+  object: "network.interface",
+  method: "dump",
+  expect: { interface: [] },
+});
+
+function createInterfaceDrawer() {
+  var title = E("h3", { id: "cpe-interface-title" }, "网络接口");
+  var body = E("div", { class: "cpe-cellular-body", "aria-live": "polite" });
+  var request = 0;
+  var dialog = E(
+    "dialog",
+    {
+      class: "cpe-cellular-drawer cpe-interface-drawer",
+      "aria-labelledby": "cpe-interface-title",
+    },
+    [
+      E("header", {}, [
+        title,
+        E(
+          "button",
+          {
+            type: "button",
+            class: "cbi-button",
+            click: function () {
+              dialog.close();
+            },
+          },
+          "关闭",
+        ),
+      ]),
+      body,
+    ],
+  );
+  dialog.addEventListener("click", function (event) {
+    if (event.target !== dialog) return;
+    var bounds = dialog.getBoundingClientRect();
+    if (
+      event.clientX < bounds.left ||
+      event.clientX > bounds.right ||
+      event.clientY < bounds.top ||
+      event.clientY > bounds.bottom
+    )
+      dialog.close();
+  });
+  function section(label, rows) {
+    return E("section", {}, [
+      E("h4", {}, label),
+      E(
+        "dl",
+        {},
+        rows.flatMap(function (row) {
+          return [E("dt", {}, row[0]), E("dd", {}, row[1] || "—")];
+        }),
+      ),
+    ]);
+  }
+  function addresses(entries) {
+    return (entries || [])
+      .map(function (entry) {
+        return entry.address + "/" + entry.mask;
+      })
+      .join(", ");
+  }
+  function gateway(routes, target) {
+    var route = (routes || []).find(function (entry) {
+      return entry.target === target && Number(entry.mask) === 0;
+    });
+    return route ? route.nexthop || "直连" : "—";
+  }
+  return {
+    dialog: dialog,
+    open: function (name, up, devices) {
+      var ticket = ++request;
+      title.textContent = name;
+      body.replaceChildren(E("p", { class: "cpe-muted" }, "正在读取接口详情…"));
+      dialog.showModal();
+      safe(interfaceDump()).then(function (interfaces) {
+        if (ticket !== request || !dialog.open) return;
+        var status = (interfaces || []).find(function (entry) {
+          return entry.interface === name;
+        });
+        if (!status) {
+          body.replaceChildren(
+            E("p", { class: "cpe-muted" }, "暂时无法读取此接口详情。"),
+          );
+          return;
+        }
+        var deviceName = status.l3_device || status.device;
+        var device = devices[deviceName] || {},
+          stats = device.statistics || {};
+        var overview = [
+          ["状态", up ? "已连接" : "未连接"],
+          ["协议", status.proto],
+          ["底层设备", deviceName],
+          ["MTU", device.mtu == null ? null : String(device.mtu)],
+        ];
+        if (Array.isArray(device["bridge-members"]))
+          overview.push(["桥接端口", device["bridge-members"].join(", ")]);
+        body.replaceChildren(
+          section("接口概况", overview),
+          section("地址与路由", [
+            ["IPv4 地址", addresses(status["ipv4-address"])],
+            ["IPv6 地址", addresses(status["ipv6-address"])],
+            ["IPv4 默认网关", gateway(status.route, "0.0.0.0")],
+            ["IPv6 默认网关", gateway(status.route, "::")],
+            ["IPv6 委派前缀", addresses(status["ipv6-prefix"])],
+            [
+              "DNS 服务器",
+              status["dns-server"]?.length
+                ? status["dns-server"].map(function (address) {
+                    return E("div", {}, address);
+                  })
+                : null,
+            ],
+          ]),
+          section("设备累计流量", [
+            ["接收", stats.rx_bytes == null ? null : bytes(stats.rx_bytes)],
+            ["发送", stats.tx_bytes == null ? null : bytes(stats.tx_bytes)],
+          ]),
+          E(
+            "a",
+            { class: "cbi-button", href: L.url("admin", "network", "network") },
+            "管理网络接口",
+          ),
+        );
+      });
+    },
+  };
+}
+
 function detail(label, value) {
   return E("div", { class: "cpe-detail" }, [
     E("span", { class: "cpe-muted" }, label),
@@ -1168,7 +1299,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -1903,6 +2034,7 @@ return view.extend({
     var sms = smsPreview();
     var connectionDialog = connections.create();
     var cellularDrawer = cellular.create();
+    var interfaceDrawer = createInterfaceDrawer();
     var clientsCard = E("div"),
       interfacesCard = E("div");
     var lowerGrid = E("div", { class: "cpe-bottom-grid" }, [
@@ -1930,6 +2062,7 @@ return view.extend({
       sms.dialog,
       connectionDialog.dialog,
       cellularDrawer.dialog,
+      interfaceDrawer.dialog,
     );
     function paint(r, id, loaded) {
       if (loaded) {
@@ -2399,37 +2532,48 @@ return view.extend({
             })
             .map(function (n) {
               var role = interfaceRoles[n.getName()] || "";
-              return E("div", { class: "cpe-interface" }, [
-                E(
-                  "span",
-                  {
-                    class: "cpe-interface-icon " + (role ? "is-" + role : ""),
-                    title:
-                      role === "wan"
-                        ? "外网接口"
-                        : role === "lan"
-                          ? "内网接口"
-                          : "其他接口",
+              return E(
+                "button",
+                {
+                  type: "button",
+                  class: "cpe-interface cpe-interface-trigger",
+                  "aria-haspopup": "dialog",
+                  click: function () {
+                    interfaceDrawer.open(n.getName(), n.isUp(), dev);
                   },
-                  icon("network"),
-                ),
-                E("div", {}, [
-                  E("strong", {}, n.getName()),
+                },
+                [
                   E(
-                    "small",
-                    { class: "cpe-muted" },
-                    n.getIPAddr() || n.getIP6Addr() || "无地址",
+                    "span",
+                    {
+                      class: "cpe-interface-icon " + (role ? "is-" + role : ""),
+                      title:
+                        role === "wan"
+                          ? "外网接口"
+                          : role === "lan"
+                            ? "内网接口"
+                            : "其他接口",
+                    },
+                    icon("network"),
                   ),
-                ]),
-                E(
-                  "span",
-                  {
-                    class:
-                      "cpe-interface-status " + (n.isUp() ? "is-online" : ""),
-                  },
-                  n.isUp() ? "已连接" : "未连接",
-                ),
-              ]);
+                  E("span", { class: "cpe-interface-label" }, [
+                    E("strong", {}, n.getName()),
+                    E(
+                      "small",
+                      { class: "cpe-muted" },
+                      n.getIPAddr() || n.getIP6Addr() || "无地址",
+                    ),
+                  ]),
+                  E(
+                    "span",
+                    {
+                      class:
+                        "cpe-interface-status " + (n.isUp() ? "is-online" : ""),
+                    },
+                    n.isUp() ? "已连接" : "未连接",
+                  ),
+                ],
+              );
             }),
         ),
       ]);
