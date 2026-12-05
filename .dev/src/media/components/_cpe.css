@@ -529,7 +529,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply relative gap-2;
   }
   .cpe-summary .cpe-stat-label {
-    @apply min-h-8 pr-10 text-[1.25rem] font-medium;
+    @apply min-h-8 pr-10 text-[1.125rem] font-medium;
   }
   .cpe-summary .cpe-stat-icon {
     @apply bg-muted text-muted-foreground absolute top-5 right-5;

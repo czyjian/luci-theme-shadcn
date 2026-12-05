@@ -118,7 +118,7 @@
 #modal_overlay > .modal.shadcn-update-modal {
   @apply max-w-xl gap-5 rounded-2xl max-md:mx-4 max-md:w-[calc(100%-2rem)] max-md:p-4;
   > h4 {
-    @apply text-left text-lg font-semibold;
+    @apply text-left text-xl font-semibold;
   }
   > .right {
     @apply m-0 border-t-0 px-0 pt-0 pb-0;
@@ -139,10 +139,10 @@
     @apply bg-muted text-foreground inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-base font-semibold;
   }
   .shadcn-update-identity h5 {
-    @apply m-0 text-sm font-semibold break-all;
+    @apply m-0 text-base font-semibold break-all;
   }
   .shadcn-update-identity p {
-    @apply text-muted-foreground mt-1 mb-0 text-xs break-all;
+    @apply text-muted-foreground mt-1 mb-0 text-sm break-all;
   }
   .shadcn-update-version {
     @apply text-foreground tabular-nums;
@@ -151,7 +151,7 @@
     @apply border-border bg-muted-a30 flex min-h-12 items-center justify-between gap-3 border-t px-4 py-2;
   }
   .shadcn-update-state {
-    @apply text-muted-foreground text-xs;
+    @apply text-muted-foreground text-sm;
   }
   .shadcn-update-action {
     @apply shrink-0;
