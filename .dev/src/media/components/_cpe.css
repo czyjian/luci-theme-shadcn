@@ -395,6 +395,9 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-signal-grid .cpe-metric strong {
     @apply text-xl;
   }
+  .cpe-signals .cpe-detail > :is(span, strong) {
+    @apply text-sm!;
+  }
   .cpe-signals > .cpe-detail {
     @apply border-border border-t py-2.5 first:border-0;
   }

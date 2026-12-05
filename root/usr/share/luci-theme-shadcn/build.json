@@ -3,13 +3,13 @@
   "component": "theme",
   "repository": "czyjian/luci-theme-shadcn",
   "version": "0.6.3-r2026120204",
-  "revision": "2deecf564603689f028b611bc5cc030973c8e745",
+  "revision": "c2a0db9866d9a1b4da21ca38a1121fa6ab8ce6b3",
   "modified": true,
-  "build_id": "656d355639c5b539",
+  "build_id": "5de183236fef695a",
   "files": {
-    "/www/luci-static/resources/view/shadcn/cpe.js": "207073aafc9b8046dbce15cd216f42ccbe8cdbd72e3f2ad1d53e2147112cd00c",
+    "/www/luci-static/resources/view/shadcn/cpe.js": "7794e244dde3ee377ea12c4c603386baf6eda0371292fd594395870cd543c132",
     "/www/luci-static/resources/view/shadcn/updates.js": "76a174a3c3d306c083feff6a016c2ea2a42de47f7e450fea5bec57b11cbaf831",
     "/www/luci-static/shadcn/main.css": "06be8973725b11496ecc5ae931bec2a27b465dead58a49914d5936689769a3db",
-    "/www/luci-static/shadcn/cpe.css": "c5fdd5513b9216be3757aa51964f75224fc2bd70b70a938391da59400749fc3f"
+    "/www/luci-static/shadcn/cpe.css": "d034a768df8c3ade1eb7fa881b2ee1e7cff55e5f52b72ea1a8b7688a1d654033"
   }
 }
