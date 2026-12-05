@@ -703,7 +703,7 @@ function smsPreview() {
               dialog.close();
             },
           },
-          "×",
+          icon("close"),
         ),
       ]),
       thread,
@@ -1099,6 +1099,7 @@ function icon(name) {
     external: [
       "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
     ],
+    close: ["M7 7l10 10", "M17 7 7 17"],
     edit: ["M16 3a2.12 2.12 0 0 1 3 3L8 17l-4 1 1-4Z", "m14 5 3 3"],
     arrowUp: ["M12 19V5", "M5 12l7-7 7 7"],
     pause: ["M6 4h4v16H6z", "M14 4h4v16h-4z"],
@@ -1167,7 +1168,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -1251,7 +1252,7 @@ return view.extend({
         ifaceVal = ifM.querySelector("strong");
       var ns = "http://www.w3.org/2000/svg",
         svg = document.createElementNS(ns, "svg");
-      svg.setAttribute("viewBox", "0 0 720 170");
+      svg.setAttribute("viewBox", "0 0 720 215");
       svg.setAttribute("preserveAspectRatio", "none");
       svg.style.overflow = "hidden";
       svg.setAttribute("role", "img");
@@ -1260,7 +1261,7 @@ return view.extend({
         "aria-label",
         "蜂窝接口实时速率：下载为蓝色实线，上传为橙色虚线",
       );
-      [30, 75, 120, 165].forEach(function (y) {
+      [30, 75, 120, 165, 210].forEach(function (y) {
         var l = document.createElementNS(ns, "path");
         l.setAttribute("d", "M0 " + y + "H720");
         l.setAttribute("class", "cpe-gridline");
@@ -1340,13 +1341,13 @@ return view.extend({
           Math.min(720, ((best.time - leftSec) / viewport.span) * 720),
         );
         chartHover = fraction;
-        guide.setAttribute("d", "M" + x.toFixed(1) + " 0V170");
+        guide.setAttribute("d", "M" + x.toFixed(1) + " 0V215");
         guide.style.display = "";
         markers.forEach(function (dot, i) {
           dot.setAttribute("cx", x.toFixed(1));
           dot.setAttribute(
             "cy",
-            String(165 - (best[i ? "tx" : "rx"] / displayMax) * 135),
+            String(210 - (best[i ? "tx" : "rx"] / displayMax) * 180),
           );
           dot.style.display = "";
         });
@@ -1613,8 +1614,8 @@ return view.extend({
               return group.map(function (p) {
                 return {
                   x: ((p.time - pathOrigin) / pathSpan) * 720,
-                  rx: 165 - (p.rx / pathMax) * 135,
-                  tx: 165 - (p.tx / pathMax) * 135,
+                  rx: 210 - (p.rx / pathMax) * 180,
+                  tx: 210 - (p.tx / pathMax) * 180,
                 };
               });
             });
@@ -1635,26 +1636,26 @@ return view.extend({
                 fills.push(
                   "M" +
                     f.x.toFixed(1) +
-                    " 165L" +
+                    " 210L" +
                     f.x.toFixed(1) +
                     " " +
                     f.rx.toFixed(1) +
                     rxP +
                     "L" +
                     l.x.toFixed(1) +
-                    " 165Z",
+                    " 210Z",
                 );
                 txFills.push(
                   "M" +
                     f.x.toFixed(1) +
-                    " 165L" +
+                    " 210L" +
                     f.x.toFixed(1) +
                     " " +
                     f.tx.toFixed(1) +
                     txP +
                     "L" +
                     l.x.toFixed(1) +
-                    " 165Z",
+                    " 210Z",
                 );
               }
             }
@@ -1670,7 +1671,7 @@ return view.extend({
             "translate(" +
               (((pathOrigin - leftSec) / viewport.span) * 720).toFixed(3) +
               " " +
-              (165 * (1 - scaleY)).toFixed(3) +
+              (210 * (1 - scaleY)).toFixed(3) +
               ") scale(" +
               scaleX.toFixed(6) +
               " " +
