@@ -14,10 +14,10 @@
     @apply mt-2 text-sm;
   }
   .cpe-eyebrow {
-    @apply text-primary mb-2 text-[0.890625rem] font-medium tracking-widest;
+    @apply text-primary mb-2 text-sm font-medium tracking-widest;
   }
   .cpe-controls {
-    @apply flex items-center gap-3 text-[0.890625rem] max-md:w-full max-md:justify-between;
+    @apply flex items-center gap-3 text-sm max-md:w-full max-md:justify-between;
   }
   .cpe-card {
     @apply border-border bg-panel-bg mb-4 min-w-0 rounded-xl border p-5 shadow-xs;
@@ -29,7 +29,7 @@
     @apply flex flex-wrap items-center gap-4 px-5 py-4;
   }
   .cpe-hero h3 {
-    @apply mb-1 text-xl tracking-tight;
+    @apply mb-1 text-[1.375rem] tracking-tight;
   }
   .cpe-device {
     @apply mr-auto;
@@ -62,7 +62,7 @@
     @apply bg-primary flex h-14 w-14 items-center justify-center rounded-xl text-lg font-bold text-white shadow-md;
   }
   .cpe-status {
-    @apply bg-muted text-muted-foreground rounded-full px-3 py-1 text-[0.890625rem];
+    @apply bg-muted text-muted-foreground rounded-full px-3 py-1 text-sm;
   }
   .cpe-status.is-online {
     @apply bg-emerald-500/10 text-emerald-600 dark:text-emerald-400;
@@ -80,13 +80,13 @@
     @apply flex min-w-0 flex-col gap-2;
   }
   .cpe-metric > span {
-    @apply text-[0.890625rem];
+    @apply text-sm;
   }
   .cpe-metric strong {
     @apply text-2xl font-semibold tracking-tight tabular-nums max-md:text-xl;
   }
   .cpe-metric small {
-    @apply text-[0.890625rem];
+    @apply text-sm;
   }
   .cpe-speeds .cpe-metric:first-child strong {
     @apply text-[#0072b2] dark:text-[#56b4e9];
@@ -123,7 +123,7 @@
     @apply stroke-[#10b981] dark:stroke-[#34d399];
   }
   .cpe-chart-caption {
-    @apply text-muted-foreground mt-3 flex justify-between gap-2 text-[0.890625rem];
+    @apply text-muted-foreground mt-3 flex justify-between gap-2 text-sm;
   }
   .cpe-signal-grid {
     @apply mb-5 grid grid-cols-3 gap-3;
@@ -141,7 +141,7 @@
     @apply bg-primary rounded-full;
   }
   .cpe-detail {
-    @apply flex justify-between gap-4 py-2 text-[0.890625rem];
+    @apply flex justify-between gap-4 py-2 text-sm;
   }
   .cpe-detail strong {
     @apply text-right font-medium;
@@ -288,13 +288,13 @@
     @apply mr-auto min-w-0;
   }
   .cpe-list strong {
-    @apply block truncate text-[0.91875rem] font-medium;
+    @apply block truncate text-base font-medium;
   }
   .cpe-list small {
-    @apply mt-1 block text-[0.890625rem];
+    @apply mt-1 block text-sm;
   }
   .cpe-list > div > span {
-    @apply text-[0.890625rem];
+    @apply text-sm;
   }
   .cpe-client-icon {
     @apply bg-primary-a10 text-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-full;
@@ -309,7 +309,7 @@
     @apply flex flex-wrap justify-center gap-3 pb-3;
   }
   .cpe-shortcut {
-    @apply border-border bg-panel-bg text-muted-foreground hover:text-foreground rounded-full border px-4 py-2 text-[0.890625rem] no-underline;
+    @apply border-border bg-panel-bg text-muted-foreground hover:text-foreground rounded-full border px-4 py-2 text-sm no-underline;
   }
 }
 body:has(.cpe-dashboard) .content-card {
@@ -321,7 +321,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply relative pl-12;
   }
   .cpe-chart-tooltip {
-    @apply bg-panel-bg text-foreground border-border pointer-events-none absolute top-2 z-10 w-52 rounded-lg border p-3 text-[0.890625rem] tabular-nums shadow-lg;
+    @apply bg-panel-bg text-foreground border-border pointer-events-none absolute top-2 z-10 w-52 rounded-lg border p-3 text-sm tabular-nums shadow-lg;
   }
   .cpe-chart-tooltip strong {
     @apply mb-2 block font-medium;
@@ -378,10 +378,10 @@ body:has(.cpe-dashboard) .content-card {
     @apply fill-[#0072b2]/[0.07] dark:fill-[#56b4e9]/[0.1];
   }
   .cpe-chart-axis {
-    @apply text-muted-foreground pointer-events-none absolute top-4 bottom-0 left-0 flex w-10 flex-col justify-between text-[0.6875rem] tabular-nums;
+    @apply text-muted-foreground pointer-events-none absolute top-4 bottom-0 left-0 flex w-10 flex-col justify-between text-xs tabular-nums;
   }
   .cpe-time-axis {
-    @apply text-muted-foreground mt-2 mb-3 flex justify-between pl-12 text-[0.6875rem] tabular-nums;
+    @apply text-muted-foreground mt-2 mb-3 flex justify-between pl-12 text-xs tabular-nums;
   }
   .cpe-signal-grid > div {
     @apply bg-muted-a30 rounded-xl p-3;
@@ -417,7 +417,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply bg-warning-a10 text-warning;
   }
   .cpe-count {
-    @apply text-muted-foreground ml-2 text-[0.890625rem] font-normal tabular-nums;
+    @apply text-muted-foreground ml-2 text-sm font-normal tabular-nums;
   }
   .cpe-manage {
     @apply text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg no-underline transition-colors;
@@ -432,7 +432,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply bg-info-a10 text-info;
   }
   .cpe-interface-status {
-    @apply bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-1 text-[0.6875rem] font-medium;
+    @apply bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-1 text-xs font-medium;
   }
   .cpe-interface-status.is-online {
     @apply bg-success-a10 text-success;
@@ -502,10 +502,10 @@ body:has(.cpe-dashboard) .content-card {
     }
   }
   .cpe-client-mac {
-    @apply text-xs;
+    @apply text-sm;
   }
   .cpe-list strong {
-    @apply text-sm font-medium;
+    @apply text-base font-medium;
   }
   .cpe-sms-list {
     @apply gap-2 px-3 pt-1 pb-3;
@@ -529,7 +529,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply relative gap-2;
   }
   .cpe-summary .cpe-stat-label {
-    @apply min-h-8 pr-10 text-base font-medium;
+    @apply min-h-8 pr-10 text-[1.25rem] font-medium;
   }
   .cpe-summary .cpe-stat-icon {
     @apply bg-muted text-muted-foreground absolute top-5 right-5;
@@ -538,7 +538,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply mt-1 text-3xl font-semibold tracking-tight;
   }
   .cpe-summary > .cpe-metric small {
-    @apply text-xs;
+    @apply text-sm;
   }
 }
 
@@ -575,7 +575,7 @@ body:has(.cpe-dashboard) .content-card {
 }
 
 :is(.cpe-dashboard, .shadcn-update-modal) .cpe-live-switch {
-  @apply text-muted-foreground hover:text-foreground inline-flex min-h-0 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-xs font-medium shadow-none transition-colors;
+  @apply text-muted-foreground hover:text-foreground inline-flex min-h-0 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-sm font-medium shadow-none transition-colors;
 }
 :is(.cpe-dashboard, .shadcn-update-modal) .cpe-live-switch-track {
   @apply bg-border relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full p-0.5 transition-colors;
@@ -606,7 +606,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply border-border;
   }
   .cpe-connections-trigger {
-    @apply text-muted-foreground hover:bg-muted focus-visible:outline-primary m-0 inline-flex min-h-0 w-fit cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-1 text-inherit shadow-none transition-colors focus-visible:outline-2;
+    @apply text-muted-foreground hover:bg-muted focus-visible:outline-primary m-0 -ml-1.5 inline-flex min-h-0 w-fit cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-1 text-inherit shadow-none transition-colors focus-visible:outline-2;
   }
   .cpe-connections-dialog {
     @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto max-h-[90dvh] w-[min(72rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-3xl border p-0 shadow-sm outline-none;
@@ -758,7 +758,7 @@ body:has(.cpe-dashboard) .content-card {
       @apply bg-muted-a30 flex items-center gap-3 rounded-xl px-3 py-2.5;
     }
     .cpe-wireless-band {
-      @apply bg-primary-a10 text-primary shrink-0 rounded-lg px-2 py-1 text-xs font-medium;
+      @apply bg-primary-a10 text-primary shrink-0 rounded-lg px-2 py-1 text-sm font-medium;
     }
     .cpe-wireless-info {
       @apply min-w-0 flex-1;
@@ -767,16 +767,16 @@ body:has(.cpe-dashboard) .content-card {
       @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1;
     }
     .cpe-wireless-name strong {
-      @apply truncate text-sm font-medium;
+      @apply truncate text-base font-medium;
     }
     .cpe-wireless-name > span {
-      @apply text-xs;
+      @apply text-sm;
     }
     .cpe-wireless-info small {
-      @apply mt-1 block text-xs;
+      @apply mt-1 block text-sm;
     }
     .cpe-wireless-count {
-      @apply shrink-0 text-xs whitespace-nowrap;
+      @apply shrink-0 text-sm whitespace-nowrap;
     }
   }
 }
@@ -786,7 +786,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply flex shrink-0 flex-col items-end gap-1;
   }
   .cpe-wireless-reading {
-    @apply border-border bg-muted text-foreground inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs whitespace-nowrap;
+    @apply border-border bg-muted text-foreground inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm whitespace-nowrap;
   }
   .cpe-wireless-reading .cpe-glyph {
     @apply text-muted-foreground h-3 w-3;
