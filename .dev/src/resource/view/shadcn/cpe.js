@@ -537,12 +537,16 @@ var saveContactNote = rpc.declare({
 function smsPreview() {
   var marking = new Set();
   var contactNotes = Object.create(null);
+  var SMS_VISIBLE_KEY = "shadcn-cpe-sms-visible";
   var modemId = null,
     activeSender = null,
     pending = false,
     sending = false,
     visible = false,
     messages = [];
+  try {
+    visible = localStorage.getItem(SMS_VISIBLE_KEY) === "1";
+  } catch {}
   var preview = card("快捷短信", [], "cpe-sms");
   var unreadBadge = E("span", {
     class: "cpe-sms-unread",
@@ -740,6 +744,9 @@ function smsPreview() {
       class: "topbar-icon-btn",
       click: function () {
         visible = !visible;
+        try {
+          localStorage.setItem(SMS_VISIBLE_KEY, visible ? "1" : "0");
+        } catch {}
         render();
       },
     },
@@ -1046,7 +1053,6 @@ function smsPreview() {
         modemId = id;
         pending = false;
         marking = new Set();
-        visible = false;
         messages = [];
         state = id ? "正在读取短信…" : "未检测到可用模组";
         if (dialog.open) dialog.close();

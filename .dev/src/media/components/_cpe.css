@@ -523,10 +523,10 @@ body:has(.cpe-dashboard) .content-card {
     @apply bg-panel-bg text-muted-foreground inline-flex size-10 shrink-0 items-center justify-center rounded-xl;
   }
   .cpe-conversation-details {
-    @apply min-w-0 flex-1;
+    @apply min-w-0 flex-1 leading-tight;
   }
   .cpe-conversation-details > .cpe-muted {
-    @apply mt-1 text-xs;
+    @apply mt-0.5 text-[0.8125rem] leading-tight;
   }
   .cpe-conversation-chevron {
     @apply text-muted-foreground shrink-0 text-xl;
