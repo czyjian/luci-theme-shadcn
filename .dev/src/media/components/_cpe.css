@@ -892,6 +892,9 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-interface-trigger {
     @apply hover:bg-muted focus-visible:outline-ring w-full cursor-pointer text-left shadow-none focus-visible:outline-2;
   }
+  .cpe-wireless-trigger {
+    @apply hover:bg-muted focus-visible:outline-ring cursor-pointer transition-colors focus-visible:outline-2;
+  }
   .cpe-interface-trigger .cpe-interface-label {
     @apply min-w-0 flex-1;
   }

@@ -20,6 +20,18 @@ var leases = rpc.declare({
   params: ["family"],
   expect: {},
 });
+var iwinfoInfo = rpc.declare({
+  object: "iwinfo",
+  method: "info",
+  params: ["device"],
+  expect: {},
+});
+var iwinfoAssoc = rpc.declare({
+  object: "iwinfo",
+  method: "assoclist",
+  params: ["device"],
+  expect: {},
+});
 function modem(method) {
   return rpc.declare({
     object: "qmodem",
@@ -1284,6 +1296,143 @@ function createInterfaceDrawer() {
   };
 }
 
+function createWirelessDrawer() {
+  var title = E("h3", { id: "cpe-wireless-title" }, "无线网络"),
+    body = E("div", { class: "cpe-cellular-body", "aria-live": "polite" });
+  var request = 0;
+  var dialog = E(
+    "dialog",
+    {
+      class: "cpe-cellular-drawer cpe-interface-drawer",
+      "aria-labelledby": "cpe-wireless-title",
+    },
+    [
+      E("header", {}, [
+        title,
+        E(
+          "button",
+          {
+            type: "button",
+            class: "cpe-cellular-close",
+            "aria-label": "关闭无线详情",
+            click: function () {
+              dialog.close();
+            },
+          },
+          "×",
+        ),
+      ]),
+      body,
+    ],
+  );
+  dialog.addEventListener("click", function (event) {
+    if (event.target !== dialog) return;
+    var bounds = dialog.getBoundingClientRect();
+    if (
+      event.clientX < bounds.left ||
+      event.clientX > bounds.right ||
+      event.clientY < bounds.top ||
+      event.clientY > bounds.bottom
+    )
+      dialog.close();
+  });
+  function section(label, rows) {
+    return E("section", {}, [
+      E("h4", {}, label),
+      E(
+        "dl",
+        {},
+        rows.flatMap(function (row) {
+          return [E("dt", {}, row[0]), E("dd", {}, row[1] || "—")];
+        }),
+      ),
+    ]);
+  }
+  function fmtDur(sec) {
+    var s = Number(sec);
+    if (!Number.isFinite(s) || s < 0) return null;
+    if (s < 60) return Math.floor(s) + " 秒";
+    if (s < 3600) return Math.floor(s / 60) + " 分钟";
+    return Math.floor(s / 3600) + " 小时 " + Math.floor((s % 3600) / 60) + " 分钟";
+  }
+  function fmtRate(kbps) {
+    var k = Number(kbps);
+    if (!Number.isFinite(k) || k <= 0) return "—";
+    return (k / 1000).toFixed(0) + " Mbps";
+  }
+  return {
+    dialog: dialog,
+    open: function (item, clientList) {
+      var ticket = ++request;
+      title.textContent = item.ssid || item.ifname || "无线网络";
+      body.replaceChildren(E("p", { class: "cpe-muted" }, "正在读取无线详情…"));
+      dialog.showModal();
+      Promise.all([
+        safe(iwinfoInfo(item.ifname)),
+        safe(iwinfoAssoc(item.ifname)),
+      ]).then(function (res) {
+        if (ticket !== request || !dialog.open) return;
+        var info = res[0] || {},
+          assoc = (res[1] && res[1].results) || [];
+        var byMac = {};
+        (Array.isArray(clientList) ? clientList : []).forEach(function (c) {
+          if (c && c.macaddr) byMac[String(c.macaddr).toLowerCase()] = c;
+        });
+        var freqStr =
+          info.channel != null
+            ? "信道 " +
+              info.channel +
+              (info.frequency ? " (" + (info.frequency / 1000).toFixed(3) + " GHz)" : "")
+            : null;
+        var sigStr =
+          info.signal != null
+            ? info.signal + " / " + (info.noise != null ? info.noise : "—") + " dBm"
+            : null;
+        var clientRows = assoc.length
+          ? assoc.map(function (st) {
+              var mac = String(st.mac || "").toUpperCase(),
+                cli = byMac[String(st.mac || "").toLowerCase()],
+                name = (cli && (cli.hostname || cli.ipaddr)) || mac;
+              var rx = st.rx && st.rx.rate ? fmtRate(st.rx.rate) : "—",
+                tx = st.tx && st.tx.rate ? fmtRate(st.tx.rate) : "—";
+              return [
+                name,
+                (st.signal != null ? st.signal + " dBm" : "—") +
+                  " · ↓" +
+                  rx +
+                  " / ↑" +
+                  tx +
+                  (st.connected_time != null ? " · " + fmtDur(st.connected_time) : ""),
+              ];
+            })
+          : [["状态", "暂无已连接设备"]];
+        body.replaceChildren(
+          section("无线概况", [
+            ["SSID", info.ssid || item.ssid],
+            ["频段与规格", item.band + (item.detail ? " · " + item.detail : "")],
+            ["加密方式", item.security],
+            ["底层接口", item.ifname],
+            ["BSSID", info.bssid],
+          ]),
+          section("射频参数", [
+            ["信道与频率", freqStr],
+            ["发射功率", info.txpower != null ? info.txpower + " dBm" : null],
+            ["国家码", info.country],
+            ["信号 / 底噪", sigStr],
+            ["链路速率", info.bitrate ? fmtRate(info.bitrate) : null],
+          ]),
+          section("已连接无线设备 (" + assoc.length + ")", clientRows),
+          E(
+            "a",
+            { class: "cbi-button", href: L.url("admin", "network", "wireless") },
+            "管理无线网络",
+          ),
+        );
+      });
+    },
+  };
+}
+
 function detail(label, value) {
   return E("div", { class: "cpe-detail" }, [
     E("span", { class: "cpe-muted" }, label),
@@ -2035,6 +2184,7 @@ return view.extend({
     var connectionDialog = connections.create();
     var cellularDrawer = cellular.create();
     var interfaceDrawer = createInterfaceDrawer();
+    var wirelessDrawer = createWirelessDrawer();
     var clientsCard = E("div"),
       interfacesCard = E("div");
     var lowerGrid = E("div", { class: "cpe-bottom-grid" }, [
@@ -2063,6 +2213,7 @@ return view.extend({
       connectionDialog.dialog,
       cellularDrawer.dialog,
       interfaceDrawer.dialog,
+      wirelessDrawer.dialog,
     );
     function paint(r, id, loaded) {
       if (loaded) {
@@ -2330,7 +2481,23 @@ return view.extend({
             { class: "cpe-wireless-list" },
             Array.isArray(wifiItems) && wifiItems.length
               ? wifiItems.map(function (item) {
-                  return E("div", { class: "cpe-wireless-network" }, [
+                  return E(
+                    "div",
+                    {
+                      class: "cpe-wireless-network cpe-wireless-trigger",
+                      role: "button",
+                      tabindex: "0",
+                      click: function () {
+                        wirelessDrawer.open(item, connectedDevices);
+                      },
+                      keydown: function (event) {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          wirelessDrawer.open(item, connectedDevices);
+                        }
+                      },
+                    },
+                    [
                     E("span", { class: "cpe-wireless-band" }, item.band),
                     E("div", { class: "cpe-wireless-info" }, [
                       E("div", { class: "cpe-wireless-name" }, [
