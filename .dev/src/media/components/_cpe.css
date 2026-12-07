@@ -573,10 +573,16 @@ body:has(.cpe-dashboard) .content-card {
 #modal_overlay > .modal.shadcn-update-modal {
   @apply relative;
   > h4 {
-    @apply pe-28;
+    @apply pe-44;
   }
   > .shadcn-update-mirror {
     @apply absolute end-6 top-6 min-h-7 max-md:end-4 max-md:top-4;
+  }
+  > .shadcn-update-log-btn {
+    @apply text-muted-foreground hover:bg-muted hover:text-foreground absolute end-32 top-6 min-h-7 cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-xs font-medium shadow-none transition-colors max-md:end-28 max-md:top-4;
+  }
+  .shadcn-update-log {
+    @apply border-border bg-muted text-muted-foreground mt-3 max-h-48 overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all;
   }
 }
 

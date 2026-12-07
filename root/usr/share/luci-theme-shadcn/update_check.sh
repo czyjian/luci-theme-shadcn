@@ -88,21 +88,30 @@ remote_component() {
   return
  fi
  url="https://api.github.com/repos/$repo/releases/latest"
+ log="直连: $url"
  if [ "$mirror" = on ]; then
   reply=$(release_reply 2 4 "$url") || reply=''
  else
   reply=$(release_reply 3 10 "$url") || reply=''
  fi
+ code=${reply##*
+}
+ [ -n "$reply" ] && log="$log -> HTTP ${code:-?}" || log="$log -> 请求失败/超时"
  available=$(release_version "$reply") || available=''
  source=github
  relation=failed
  if [ -z "$available" ]; then
-  if [ "${reply##*
-}" = 404 ] && printf '%s' "${reply%
+  if [ "$code" = 404 ] && printf '%s' "${reply%
 *}" | jq -e '.message=="Not Found"' >/dev/null 2>&1; then
    relation=unpublished
+   log="$log\n结果: 仓库暂无正式 Release (404)"
   elif [ "$mirror" = on ]; then
-   reply=$(release_reply 8 12 "https://gh-proxy.org/$url") || reply=''
+   murl="https://gh-proxy.org/$url"
+   log="$log\n镜像: $murl"
+   reply=$(release_reply 8 12 "$murl") || reply=''
+   mcode=${reply##*
+}
+   [ -n "$reply" ] && log="$log -> HTTP ${mcode:-?}" || log="$log -> 请求失败/超时"
    available=$(release_version "$reply") || available=''
    [ -z "$available" ] || source=mirror
   fi
@@ -110,8 +119,11 @@ remote_component() {
  if [ -n "$available" ]; then
   installed=$(printf '%s' "$local_json" | jq -r '.version')
   relation=$(compare_package_versions "$installed" "$available") || relation=failed
+  log="$log\n结果: 最新 $available (当前 $installed -> $relation)"
+ elif [ "$relation" != unpublished ]; then
+  log="$log\n结果: 未获取到有效 Release 版本"
  fi
- jq -cn --arg name "$component" --arg relation "$relation" --arg available "$available" --arg source "$source" --arg url "https://github.com/$repo/releases" '{name:$name,state:$relation,available_version:$available,source:$source,url:$url}'
+ jq -cn --arg name "$component" --arg relation "$relation" --arg available "$available" --arg source "$source" --arg url "https://github.com/$repo/releases" --arg log "$log" '{name:$name,state:$relation,available_version:$available,source:$source,url:$url,log:$log}'
 }
 # Single shared snapshot; no network traffic on page load or periodic dashboard refresh.
 q=$(local_component qmodem qmodem /usr/share/qmodem/versions/qmodem.json)

@@ -214,11 +214,28 @@ return L.Class.extend({
           ]),
         );
       });
+      var logBox = E("pre", { class: "shadcn-update-log", hidden: true });
+      var logBtn = E(
+        "button",
+        {
+          type: "button",
+          class: "shadcn-update-log-btn",
+          "aria-expanded": "false",
+          click: function () {
+            var show = logBox.hidden;
+            logBox.hidden = !show;
+            logBtn.setAttribute("aria-expanded", show ? "true" : "false");
+          },
+        },
+        "日志",
+      );
       ui.showModal(
         "检查更新",
         [
           mirrorToggle,
           body,
+          logBox,
+          logBtn,
           E(
             "div",
             { class: "right" },
@@ -271,6 +288,21 @@ return L.Class.extend({
             }
           }
         });
+        if (remote) {
+          var logs = ((data.remote || {}).components || []).map(function (c) {
+            return "[" + c.name + "]\n" + (c.log || "无日志");
+          });
+          if (data.remote && data.remote.checked_at) {
+            logs.push(
+              "检查时间: " +
+                new Date(data.remote.checked_at * 1000).toLocaleTimeString(
+                  "zh-CN",
+                  { hour12: false },
+                ),
+            );
+          }
+          logBox.textContent = logs.join("\n\n");
+        }
       }
       // Serialize requests so flipping the switch during a check cannot race RPC's lock.
       // Guard rendering with a generation counter to ignore a superseded result.
@@ -284,6 +316,8 @@ return L.Class.extend({
       function check() {
         var request = ++generation;
         var mode = useMirror ? "on" : "off";
+        logBox.textContent =
+          "正在检查…（镜像加速：" + (useMirror ? "开" : "关") + "）";
         Object.keys(rows).forEach(function (key) {
           rows[key].state.textContent = "正在检查…";
           rows[key].action.textContent = "";
@@ -298,8 +332,10 @@ return L.Class.extend({
                   throw new Error("Missing update response");
                 paint(data, true);
               })
-              .catch(function () {
+              .catch(function (err) {
                 if (request !== generation || !body.isConnected) return;
+                logBox.textContent =
+                  "检查请求失败: " + ((err && err.message) || String(err));
                 Object.keys(rows).forEach(function (key) {
                   rows[key].state.textContent = "检查失败";
                 });
