@@ -1313,13 +1313,13 @@ function createWirelessDrawer() {
           "button",
           {
             type: "button",
-            class: "cpe-cellular-close",
+            class: "cbi-button",
             "aria-label": "关闭无线详情",
             click: function () {
               dialog.close();
             },
           },
-          "×",
+          "关闭",
         ),
       ]),
       body,
