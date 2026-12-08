@@ -9,11 +9,17 @@ LUCI_TITLE:=A modern sidebar LuCI theme for OpenWrt, built with shadcn/ui design
 LUCI_DEPENDS:=+luci-base +curl +jq +flock
 
 PKG_VERSION:=0.6.3
-PKG_RELEASE:=2026120801
+PKG_RELEASE:=2026120802
 PKG_LICENSE:=Apache-2.0
 
 LUCI_MINIFY_CSS:=
 CONFIG_LUCI_CSSTIDY:=
+
+define ShadcnPrepareUpdatePermissions
+	chmod 0755 $(PKG_BUILD_DIR)/root/usr/libexec/rpcd/shadcn.update \
+		$(PKG_BUILD_DIR)/root/etc/uci-defaults/31_shadcn*-update
+endef
+Hooks/Prepare/Post += ShadcnPrepareUpdatePermissions
 
 include $(TOPDIR)/feeds/luci/luci.mk
 
