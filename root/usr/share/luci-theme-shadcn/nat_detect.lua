@@ -136,12 +136,14 @@ local POLLIN = nixio.poll_flags("in")
 local function stun_exchange(sock, host_ip, port, change_flags, timeout_ms)
   local tid = random_tid()
   local req = build_binding_request(tid, change_flags)
+  while sock:recvfrom(2048) do end
   for _ = 1, 2 do
     sock:sendto(req, host_ip, port)
     local ready = nixio.poll({ { fd = sock, events = POLLIN } }, timeout_ms or 1200)
     if ready and ready > 0 then
-      local pkt = sock:recvfrom(2048)
-      if pkt then
+      while true do
+        local pkt = sock:recvfrom(2048)
+        if not pkt then break end
         local parsed = parse_stun_response(pkt, tid)
         if parsed and parsed.ip then return parsed end
       end
@@ -209,6 +211,7 @@ local function detect_nat()
       local sock = nixio.socket("inet", "dgram")
       if sock then
         sock:setblocking(false)
+        sock:bind("0.0.0.0", 0)
         local test1 = stun_exchange(sock, server_ip, srv.port, 0, 1200)
         if test1 and test1.ip then
           local local_ip = get_local_ip(server_ip, srv.port)
