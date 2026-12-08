@@ -1371,7 +1371,9 @@ function createWirelessDrawer() {
     if (!Number.isFinite(s) || s < 0) return null;
     if (s < 60) return Math.floor(s) + " 秒";
     if (s < 3600) return Math.floor(s / 60) + " 分钟";
-    return Math.floor(s / 3600) + " 小时 " + Math.floor((s % 3600) / 60) + " 分钟";
+    return (
+      Math.floor(s / 3600) + " 小时 " + Math.floor((s % 3600) / 60) + " 分钟"
+    );
   }
   function fmtRate(kbps) {
     var k = Number(kbps);
@@ -1400,11 +1402,16 @@ function createWirelessDrawer() {
           info.channel != null
             ? "信道 " +
               info.channel +
-              (info.frequency ? " (" + (info.frequency / 1000).toFixed(3) + " GHz)" : "")
+              (info.frequency
+                ? " (" + (info.frequency / 1000).toFixed(3) + " GHz)"
+                : "")
             : null;
         var sigStr =
           info.signal != null
-            ? info.signal + " / " + (info.noise != null ? info.noise : "—") + " dBm"
+            ? info.signal +
+              " / " +
+              (info.noise != null ? info.noise : "—") +
+              " dBm"
             : null;
         var clientRows = assoc.length
           ? assoc.map(function (st) {
@@ -1420,14 +1427,19 @@ function createWirelessDrawer() {
                   rx +
                   " / ↑" +
                   tx +
-                  (st.connected_time != null ? " · " + fmtDur(st.connected_time) : ""),
+                  (st.connected_time != null
+                    ? " · " + fmtDur(st.connected_time)
+                    : ""),
               ];
             })
           : [["状态", "暂无已连接设备"]];
         body.replaceChildren(
           section("无线概况", [
             ["SSID", info.ssid || item.ssid],
-            ["频段与规格", item.band + (item.detail ? " · " + item.detail : "")],
+            [
+              "频段与规格",
+              item.band + (item.detail ? " · " + item.detail : ""),
+            ],
             ["加密方式", item.security],
             ["底层接口", item.ifname],
             ["BSSID", info.bssid],
@@ -1442,7 +1454,10 @@ function createWirelessDrawer() {
           section("已连接无线设备 (" + assoc.length + ")", clientRows),
           E(
             "a",
-            { class: "cbi-button", href: L.url("admin", "network", "wireless") },
+            {
+              class: "cbi-button",
+              href: L.url("admin", "network", "wireless"),
+            },
             "管理无线网络",
           ),
         );
@@ -1466,7 +1481,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -2324,7 +2339,11 @@ return view.extend({
         if (natMode !== targetMode) return;
         if (res && res.type) natState.data = res;
         syncNatCard();
-        if (!res || !res.checked_at || Date.now() / 1000 - res.checked_at > 600) {
+        if (
+          !res ||
+          !res.checked_at ||
+          Date.now() / 1000 - res.checked_at > 600
+        ) {
           runNatDetect();
         }
       });
@@ -2669,44 +2688,47 @@ return view.extend({
                       },
                     },
                     [
-                    E("span", { class: "cpe-wireless-band" }, item.band),
-                    E("div", { class: "cpe-wireless-info" }, [
-                      E("div", { class: "cpe-wireless-name" }, [
-                        E("strong", {}, item.ssid),
-                        E("span", { class: "cpe-muted" }, item.security),
+                      E("span", { class: "cpe-wireless-band" }, item.band),
+                      E("div", { class: "cpe-wireless-info" }, [
+                        E("div", { class: "cpe-wireless-name" }, [
+                          E("strong", {}, item.ssid),
+                          E("span", { class: "cpe-muted" }, item.security),
+                        ]),
+                        E("small", { class: "cpe-muted" }, item.detail),
                       ]),
-                      E("small", { class: "cpe-muted" }, item.detail),
-                    ]),
-                    E("div", { class: "cpe-wireless-status" }, [
-                      E(
-                        "span",
-                        { class: "cpe-muted cpe-wireless-count" },
-                        item.clients == null ? "— 台" : item.clients + " 台",
-                      ),
-                      E(
-                        "span",
-                        {
-                          class: "cpe-wireless-reading",
-                          title:
-                            "信号/噪声：" +
-                            (item.signal == null ? "—" : item.signal) +
-                            " / " +
-                            (item.noise == null ? "—" : item.noise) +
-                            " dBm",
-                          "aria-label":
-                            "信号/噪声：" +
-                            (item.signal == null ? "—" : item.signal) +
-                            " / " +
-                            (item.noise == null ? "—" : item.noise) +
-                            " dBm",
-                        },
-                        [
-                          icon("signal"),
-                          item.signal == null ? "— dBm" : item.signal + " dBm",
-                        ],
-                      ),
-                    ]),
-                  ]);
+                      E("div", { class: "cpe-wireless-status" }, [
+                        E(
+                          "span",
+                          { class: "cpe-muted cpe-wireless-count" },
+                          item.clients == null ? "— 台" : item.clients + " 台",
+                        ),
+                        E(
+                          "span",
+                          {
+                            class: "cpe-wireless-reading",
+                            title:
+                              "信号/噪声：" +
+                              (item.signal == null ? "—" : item.signal) +
+                              " / " +
+                              (item.noise == null ? "—" : item.noise) +
+                              " dBm",
+                            "aria-label":
+                              "信号/噪声：" +
+                              (item.signal == null ? "—" : item.signal) +
+                              " / " +
+                              (item.noise == null ? "—" : item.noise) +
+                              " dBm",
+                          },
+                          [
+                            icon("signal"),
+                            item.signal == null
+                              ? "— dBm"
+                              : item.signal + " dBm",
+                          ],
+                        ),
+                      ]),
+                    ],
+                  );
                 })
               : [
                   E(

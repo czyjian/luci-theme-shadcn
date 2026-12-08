@@ -20,13 +20,13 @@
     @apply flex items-center gap-3 text-sm max-md:w-full max-md:justify-between;
   }
   .cpe-card {
-    @apply border-border bg-panel-bg mb-4 min-w-0 rounded-xl border p-5 shadow-xs;
+    @apply border-border bg-panel-bg mb-4 min-w-0 rounded-xl border px-5 py-4 shadow-xs;
   }
   .cpe-card h3 {
     @apply m-0 text-sm font-semibold tracking-tight;
   }
   .cpe-hero {
-    @apply flex flex-wrap items-center gap-4 px-5 py-4;
+    @apply flex flex-wrap items-center gap-4 px-5 py-3;
   }
   .cpe-hero .cpe-device > h3 {
     @apply mb-1 text-[1.4375rem]! tracking-tight;
@@ -75,6 +75,12 @@
   }
   .cpe-traffic {
     @apply col-span-2 min-w-0 max-lg:col-span-1;
+  }
+  .cpe-traffic.cpe-card {
+    @apply pt-3;
+  }
+  :is(.cpe-traffic, .cpe-signals) > .cpe-card-heading {
+    @apply lg:min-h-[2.625rem];
   }
   .cpe-speeds {
     @apply mb-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-start gap-5 max-md:grid-cols-2;
@@ -156,7 +162,7 @@
     @apply mb-4 grid grid-cols-4 gap-4 max-md:grid-cols-2;
   }
   .cpe-summary > div {
-    @apply border-border bg-panel-bg hover:border-primary/30 rounded-xl border p-5 shadow-xs transition-colors;
+    @apply border-border bg-panel-bg hover:border-primary/30 rounded-xl border px-5 py-3.5 shadow-xs transition-colors;
   }
   .cpe-bottom-grid {
     @apply grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(19rem,1fr)] gap-4 max-lg:grid-cols-1;
@@ -423,7 +429,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply bg-warning-a10 text-warning;
   }
   .cpe-count {
-    @apply text-muted-foreground ml-2 text-sm font-normal tabular-nums;
+    @apply bg-muted text-muted-foreground ml-2 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs leading-none font-medium tabular-nums;
   }
   .cpe-manage {
     @apply text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg no-underline transition-colors;
@@ -461,7 +467,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply outline-ring rounded-md outline-2 outline-offset-2;
   }
   .cpe-card {
-    @apply max-md:p-4;
+    @apply max-md:px-4 max-md:py-3;
   }
   .cpe-summary > div {
     @apply max-md:p-4;
@@ -485,10 +491,10 @@ body:has(.cpe-dashboard) .content-card {
     @apply flex min-w-0 flex-col overflow-hidden p-0;
   }
   .cpe-bottom-grid .cpe-card-heading {
-    @apply m-0 min-h-0 shrink-0 border-0 px-5 pt-4 pb-2;
+    @apply m-0 min-h-0 shrink-0 border-0 px-5 pt-3 pb-2;
   }
   .cpe-bottom-grid .cpe-list {
-    @apply flex flex-col gap-2 px-3 pt-1 pb-3;
+    @apply flex flex-col gap-2 px-3 pt-1 pb-2;
   }
   .cpe-client,
   .cpe-interface {
@@ -514,7 +520,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply text-base font-medium;
   }
   .cpe-sms-list {
-    @apply gap-2 px-3 pt-1 pb-3;
+    @apply gap-2 px-3 pt-1 pb-2;
   }
   .cpe-sms-list button {
     @apply bg-muted-a30 hover:bg-muted flex items-center gap-3 rounded-xl border-0 px-3 py-3 text-left;
@@ -538,7 +544,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply min-h-8 pr-10 text-[1.125rem] font-medium;
   }
   .cpe-summary .cpe-stat-icon {
-    @apply bg-muted text-muted-foreground absolute top-5 right-5;
+    @apply bg-muted text-muted-foreground absolute top-3.5 right-5 max-md:top-3;
   }
   .cpe-summary > .cpe-metric strong {
     @apply mt-1 text-3xl font-semibold tracking-tight;
@@ -582,7 +588,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply border-border bg-background text-foreground hover:bg-muted mt-3 flex w-full cursor-pointer items-center justify-center rounded-lg border px-3 py-2 text-xs font-medium shadow-none transition-colors focus:outline-none focus-visible:outline-none;
   }
   .shadcn-update-log {
-    @apply border-border bg-muted text-muted-foreground mt-3 max-h-48 overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap break-all;
+    @apply border-border bg-muted text-muted-foreground mt-3 max-h-48 overflow-auto rounded-lg border p-3 font-mono text-xs leading-relaxed break-all whitespace-pre-wrap;
   }
 }
 
@@ -692,7 +698,7 @@ body:has(.cpe-dashboard) .content-card {
 
     .cpe-connection-actions button:focus,
     .cpe-connection-actions button:focus-visible {
-      @apply outline-none ring-0 shadow-none;
+      @apply shadow-none ring-0 outline-none;
     }
     .cpe-connection-filters select {
       @apply w-auto min-w-28;
@@ -744,7 +750,7 @@ body:has(.cpe-dashboard) .content-card {
       @apply mb-0 min-h-0;
     }
     .cpe-signals {
-      @apply px-5 pt-4 pb-3;
+      @apply px-5 pt-3 pb-2;
     }
     .cpe-signals .cpe-card-heading {
       @apply mb-3;
@@ -774,10 +780,10 @@ body:has(.cpe-dashboard) .content-card {
       @apply p-0;
     }
     .cpe-wireless .cpe-card-heading {
-      @apply m-0 min-h-0 shrink-0 border-0 px-5 pt-4 pb-2;
+      @apply m-0 min-h-0 shrink-0 border-0 px-5 pt-3 pb-2;
     }
     .cpe-wireless-list {
-      @apply max-h-36 space-y-2 overflow-y-auto px-3 pt-1 pb-3;
+      @apply max-h-36 space-y-2 overflow-y-auto px-3 pt-1 pb-2;
     }
     .cpe-wireless-list > p {
       @apply my-0 text-sm;
@@ -919,7 +925,7 @@ body:has(.cpe-dashboard) .content-card {
   }
   .cpe-cellular-drawer > header > button:focus,
   .cpe-cellular-drawer > header > button:focus-visible {
-    @apply outline-none ring-0 shadow-none;
+    @apply shadow-none ring-0 outline-none;
   }
 }
 
