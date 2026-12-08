@@ -35,11 +35,13 @@ var iwinfoAssoc = rpc.declare({
 var natStatus = rpc.declare({
   object: "shadcn.nat",
   method: "status",
+  params: ["mode"],
   expect: {},
 });
 var natDetect = rpc.declare({
   object: "shadcn.nat",
   method: "detect",
+  params: ["mode"],
   expect: {},
 });
 function modem(method) {
@@ -1464,7 +1466,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-1",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -2245,6 +2247,11 @@ return view.extend({
       refresh();
     });
     var sms = smsPreview();
+    var NAT_MODE_KEY = "shadcn-cpe-nat-mode";
+    var natMode = "cn";
+    try {
+      if (localStorage.getItem(NAT_MODE_KEY) === "global") natMode = "global";
+    } catch {}
     var natState = { loading: false, data: null };
     function formatNatTime(ts) {
       if (!ts) return "尚未检测";
@@ -2286,7 +2293,23 @@ return view.extend({
           E(
             "small",
             { class: "cpe-muted" },
-            (d.iface || "默认出口") + " · " + formatNatTime(d.checked_at),
+            (d.external_ip || d.iface || "出口未知") +
+              " · " +
+              formatNatTime(d.checked_at),
+          ),
+          E(
+            "button",
+            {
+              type: "button",
+              class: "cpe-nat-mode-btn",
+              disabled: natState.loading ? "" : null,
+              title:
+                natMode === "cn"
+                  ? "当前：国内 STUN（点击切换国际）"
+                  : "当前：国际 STUN（点击切换国内）",
+              click: toggleNatMode,
+            },
+            natMode === "cn" ? "国内" : "国际",
           ),
         ]),
       ]);
@@ -2295,23 +2318,40 @@ return view.extend({
       var old = root.querySelector(".cpe-nat-card");
       if (old) old.replaceWith(buildNatCard());
     }
+    function loadNatStatus() {
+      var targetMode = natMode;
+      safe(natStatus(targetMode)).then(function (res) {
+        if (natMode !== targetMode) return;
+        if (res && res.type) natState.data = res;
+        syncNatCard();
+        if (!res || !res.checked_at || Date.now() / 1000 - res.checked_at > 600) {
+          runNatDetect();
+        }
+      });
+    }
+    function toggleNatMode() {
+      if (natState.loading) return;
+      natMode = natMode === "cn" ? "global" : "cn";
+      try {
+        localStorage.setItem(NAT_MODE_KEY, natMode);
+      } catch {}
+      natState.data = null;
+      syncNatCard();
+      loadNatStatus();
+    }
     function runNatDetect() {
       if (natState.loading) return;
+      var targetMode = natMode;
       natState.loading = true;
       syncNatCard();
-      safe(natDetect()).then(function (res) {
+      safe(natDetect(targetMode)).then(function (res) {
+        if (natMode !== targetMode) return;
         natState.loading = false;
         if (res && res.type) natState.data = res;
         syncNatCard();
       });
     }
-    safe(natStatus()).then(function (res) {
-      if (res && res.type) natState.data = res;
-      syncNatCard();
-      if (!res || !res.checked_at || Date.now() / 1000 - res.checked_at > 600) {
-        runNatDetect();
-      }
-    });
+    loadNatStatus();
     var connectionDialog = connections.create();
     var cellularDrawer = cellular.create();
     var interfaceDrawer = createInterfaceDrawer();

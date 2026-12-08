@@ -2,13 +2,15 @@
 local nixio = require("nixio")
 local bit = nixio.bit
 
-local CACHE_PATH = "/tmp/shadcn-nat.json"
-local STUN_SERVERS = {
-  { host = "stun.miwifi.com", port = 3478 },
-  { host = "stun.qq.com", port = 3478 },
+local mode = (arg[2] == "global") and "global" or "cn"
+local CACHE_PATH = "/tmp/shadcn-nat-" .. mode .. ".json"
+local STUN_SERVERS = (mode == "global") and {
+  { host = "stun.voipbuster.com", port = 3478 },
   { host = "stun.syncthing.net", port = 3478 },
   { host = "stun.sipgate.net", port = 3478 },
-  { host = "stun.voipbuster.com", port = 3478 },
+} or {
+  { host = "stun.miwifi.com", port = 3478 },
+  { host = "stun.qq.com", port = 3478 },
 }
 
 local function json_escape(s)
@@ -242,6 +244,7 @@ local function detect_nat()
             local meta = META[nat_type]
             return {
               ok = true,
+              mode = mode,
               type = nat_type,
               label = meta.label,
               tone = meta.tone,
@@ -261,6 +264,7 @@ local function detect_nat()
   local meta = META.udp_blocked
   return {
     ok = false,
+    mode = mode,
     type = "udp_blocked",
     label = meta.label,
     tone = meta.tone,
@@ -281,7 +285,7 @@ if action == "status" then
       return
     end
   end
-  io.write(encode_json({ ok = false, type = "untested", label = "未检测", tone = "muted", iface = get_egress_iface() }) .. "\n")
+  io.write(encode_json({ ok = false, mode = mode, type = "untested", label = "未检测", tone = "muted", iface = get_egress_iface() }) .. "\n")
 elseif action == "detect" then
   local res = detect_nat()
   local json = encode_json(res)

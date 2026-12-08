@@ -966,4 +966,7 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-nat-foot {
     @apply flex items-center justify-between gap-2;
   }
+  .cpe-nat-mode-btn {
+    @apply border-border bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground m-0 inline-flex min-h-0 cursor-pointer items-center rounded-full border px-3 py-1 text-[0.8125rem] font-medium shadow-none transition-colors focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+  }
 }
