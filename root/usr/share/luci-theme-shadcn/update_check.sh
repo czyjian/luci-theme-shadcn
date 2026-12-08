@@ -140,11 +140,13 @@ if [ -n "$(printf '%s' "$q" | jq -r '.version')" ]; then
 fi
 remote='null'
 cache=/tmp/shadcn-update-check-$mirror.json
+versions=$(printf '%s\n' "$q" "$t" | jq -cs 'map(.version)')
+snapshot=$(jq -c --argjson versions "$versions" 'select(.schema==4 and .installed_versions==$versions)' "$cache" 2>/dev/null)
 if [ "$1" = check ]; then
  exec 9>/var/run/shadcn-update.lock
  if flock -n 9; then
-  now=$(date +%s); cached=$(jq -r 'if .schema==4 then .checked_at//0 else 0 end' "$cache" 2>/dev/null); cached=${cached:-0}
-  if [ "$now" -ge "$cached" ] && [ $((now-cached)) -lt 300 ]; then remote=$(cat "$cache")
+  now=$(date +%s); cached=$(printf '%s' "$snapshot" | jq -r '.checked_at//0'); cached=${cached:-0}
+  if [ "$now" -ge "$cached" ] && [ $((now-cached)) -lt 300 ]; then remote=$snapshot
   else
    qresult=/var/run/shadcn-update-q.$$; tresult=/var/run/shadcn-update-t.$$
    trap 'rm -f "$qresult" "$tresult"' EXIT
@@ -152,12 +154,12 @@ if [ "$1" = check ]; then
    remote_component theme czyjian/luci-theme-shadcn "$t" >"$tresult" & tpid=$!
    wait "$qpid"; wait "$tpid"
    qr=$(cat "$qresult"); tr=$(cat "$tresult")
-   remote=$(jq -cn --argjson q "$qr" --argjson t "$tr" --argjson time "$now" '{schema:4,checked_at:$time,components:[$q,$t]}')
+   remote=$(jq -cn --argjson q "$qr" --argjson t "$tr" --argjson time "$now" --argjson versions "$versions" '{schema:4,checked_at:$time,installed_versions:$versions,components:[$q,$t]}')
    if printf '%s' "$remote" | jq -e 'all(.components[]; .state!="failed")' >/dev/null 2>&1; then
     printf '%s\n' "$remote" >"$cache.tmp" && mv "$cache.tmp" "$cache"
    fi
   fi
  else remote='{"busy":true}'; fi
-elif [ -s "$cache" ]; then remote=$(cat "$cache"); fi
+elif [ -n "$snapshot" ]; then remote=$snapshot; fi
 jq -cn --argjson q "$q" --argjson t "$t" --arg ui "$ui_version" --arg smsv "$sms_version" --argjson sms "$sms" --argjson remote "$remote" \
  '{components:[$q,$t],ui_version:$ui,sms_version:$smsv,sms_api:($sms.api_version//0),sms_ready:($sms.status=="ready"),remote:$remote}'
