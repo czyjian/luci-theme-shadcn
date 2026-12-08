@@ -1,0 +1,11 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+case "$1" in
+list) echo '{"status":{},"detect":{}}'; exit 0;;
+call) case "$2" in status|detect) :;; *) exit 1;; esac;;
+*) exit 1;;
+esac
+read -r _input
+worker=/usr/share/luci-theme-shadcn-shane/nat_detect.lua
+[ -f "$worker" ] || worker=/usr/share/luci-theme-shadcn/nat_detect.lua
+exec /usr/bin/lua "$worker" "$2"

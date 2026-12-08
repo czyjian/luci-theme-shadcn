@@ -32,6 +32,16 @@ var iwinfoAssoc = rpc.declare({
   params: ["device"],
   expect: {},
 });
+var natStatus = rpc.declare({
+  object: "shadcn.nat",
+  method: "status",
+  expect: {},
+});
+var natDetect = rpc.declare({
+  object: "shadcn.nat",
+  method: "detect",
+  expect: {},
+});
 function modem(method) {
   return rpc.declare({
     object: "qmodem",
@@ -1694,10 +1704,57 @@ return view.extend({
         svg,
         tooltip,
       );
+      var todayValEl = E("strong", {}, "—"),
+        usedValEl = E("strong", {}, "—"),
+        availValEl = E("strong", {}, "—"),
+        thresholdSubEl = E("small", { class: "cpe-muted" }, "蜂窝接口统计");
+      var quotaEl = E("div", { class: "cpe-traffic-quota" }, [
+        E("div", { class: "cpe-quota-item" }, [
+          E("span", { class: "cpe-muted" }, "今日用量"),
+          todayValEl,
+          E("small", { class: "cpe-muted" }, "蜂窝接口统计"),
+        ]),
+        E("div", { class: "cpe-quota-item" }, [
+          E("span", { class: "cpe-muted" }, "已用流量"),
+          usedValEl,
+          E("small", { class: "cpe-muted" }, "当前计费周期"),
+        ]),
+        E("div", { class: "cpe-quota-item" }, [
+          E("span", { class: "cpe-muted" }, "可用流量"),
+          availValEl,
+          thresholdSubEl,
+        ]),
+      ]);
+      function setQuota(t) {
+        if (!t || !t.config || !t.config.enabled || t.stale) {
+          todayValEl.textContent = "—";
+          usedValEl.textContent = "—";
+          availValEl.textContent = "—";
+          thresholdSubEl.textContent = "未启用统计";
+          return;
+        }
+        var todayBytes = ((t.today || {}).rx || 0) + ((t.today || {}).tx || 0);
+        var usedBytes =
+          t.cycle_total != null
+            ? t.cycle_total
+            : (t.cycle_rx || 0) + (t.cycle_tx || 0);
+        var thresholdBytes = t.config.threshold_bytes || 0;
+        todayValEl.textContent = bytes(todayBytes);
+        usedValEl.textContent = bytes(usedBytes);
+        if (thresholdBytes > 0) {
+          var remain = thresholdBytes - usedBytes;
+          availValEl.textContent =
+            remain >= 0 ? bytes(remain) : "已超额 " + bytes(-remain);
+          thresholdSubEl.textContent = "阈值 " + bytes(thresholdBytes);
+        } else {
+          availValEl.textContent = "不限";
+          thresholdSubEl.textContent = "未设置阈值";
+        }
+      }
       var cardEl = card(
         "实时流量",
         [
-          E("div", { class: "cpe-speeds" }, [rxM, txM, ifM]),
+          E("div", { class: "cpe-speeds" }, [rxM, txM, quotaEl, ifM]),
           chart,
           E("div", { class: "cpe-time-axis" }, [
             startTimeEl,
@@ -2121,6 +2178,7 @@ return view.extend({
           lastStartSecond = null;
           geometryHistory = null;
         },
+        setQuota: setQuota,
         start: function () {
           if (started) return;
           started = true;
@@ -2187,6 +2245,73 @@ return view.extend({
       refresh();
     });
     var sms = smsPreview();
+    var natState = { loading: false, data: null };
+    function formatNatTime(ts) {
+      if (!ts) return "尚未检测";
+      var diff = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+      if (diff < 60) return "刚刚";
+      if (diff < 3600) return Math.floor(diff / 60) + " 分钟前";
+      return Math.floor(diff / 3600) + " 小时前";
+    }
+    function buildNatCard() {
+      var d = natState.data || {};
+      var tone = natState.loading ? "muted" : d.tone || "muted";
+      var label = natState.loading ? "检测中…" : d.label || "未检测";
+      var tip = d.external_ip
+        ? "公网映射: " +
+          d.external_ip +
+          ":" +
+          (d.external_port || "") +
+          (d.server ? " (" + d.server + ")" : "")
+        : "";
+      return E("div", { class: "cpe-metric cpe-nat-card" }, [
+        E("div", { class: "cpe-nat-head" }, [
+          E("span", { class: "cpe-muted cpe-stat-label" }, [
+            E("span", { class: "cpe-stat-icon" }, icon("network")),
+            "NAT 类型",
+          ]),
+        ]),
+        E(
+          "button",
+          {
+            type: "button",
+            class: "cpe-nat-badge is-" + tone,
+            disabled: natState.loading ? "" : null,
+            title: (tip ? tip + " · " : "") + "点击重新检测",
+            click: runNatDetect,
+          },
+          label,
+        ),
+        E("div", { class: "cpe-nat-foot" }, [
+          E(
+            "small",
+            { class: "cpe-muted" },
+            (d.iface || "默认出口") + " · " + formatNatTime(d.checked_at),
+          ),
+        ]),
+      ]);
+    }
+    function syncNatCard() {
+      var old = root.querySelector(".cpe-nat-card");
+      if (old) old.replaceWith(buildNatCard());
+    }
+    function runNatDetect() {
+      if (natState.loading) return;
+      natState.loading = true;
+      syncNatCard();
+      safe(natDetect()).then(function (res) {
+        natState.loading = false;
+        if (res && res.type) natState.data = res;
+        syncNatCard();
+      });
+    }
+    safe(natStatus()).then(function (res) {
+      if (res && res.type) natState.data = res;
+      syncNatCard();
+      if (!res || !res.checked_at || Date.now() / 1000 - res.checked_at > 600) {
+        runNatDetect();
+      }
+    });
     var connectionDialog = connections.create();
     var cellularDrawer = cellular.create();
     var interfaceDrawer = createInterfaceDrawer();
@@ -2582,20 +2707,6 @@ return view.extend({
           : null;
       var stats = E("div", { class: "cpe-summary" }, [
         metric(
-          "今日用量",
-          t && t.config && t.config.enabled && !t.stale
-            ? bytes(((t.today || {}).rx || 0) + ((t.today || {}).tx || 0))
-            : "—",
-          "蜂窝接口统计",
-        ),
-        metric(
-          "总连接数",
-          connectionCount == null
-            ? "—"
-            : connectionCount.toLocaleString("zh-CN"),
-          "连接跟踪表（TCP / UDP 等）",
-        ),
-        metric(
           "CPU / 内存占用",
           (cpuPercent == null ? "—" : cpuPercent.toFixed(0) + "%") +
             " / " +
@@ -2605,6 +2716,14 @@ return view.extend({
             bytes(memory.total) +
             " 总内存",
         ),
+        metric(
+          "总连接数",
+          connectionCount == null
+            ? "—"
+            : connectionCount.toLocaleString("zh-CN"),
+          "连接跟踪表（TCP / UDP 等）",
+        ),
+        buildNatCard(),
         metric(
           "运行时间",
           sys.uptime != null
@@ -2617,13 +2736,14 @@ return view.extend({
         ),
       ]);
       Array.from(stats.children).forEach(function (item, index) {
+        if (index === 2) return;
         var label = item.querySelector(".cpe-muted");
         label.classList.add("cpe-stat-label");
         label.prepend(
           E(
             "span",
             { class: "cpe-stat-icon" },
-            icon(["traffic", "link", "cpu", "clock"][index]),
+            icon(["cpu", "link", "network", "clock"][index]),
           ),
         );
       });
@@ -2800,6 +2920,7 @@ return view.extend({
       interfacesCard.replaceWith(interfaces);
       clientsCard = clients;
       interfacesCard = interfaces;
+      liveSpeed.setQuota(t);
       if (chartHover != null) showSample(chartHover);
       if (!modems.length)
         live.prepend(

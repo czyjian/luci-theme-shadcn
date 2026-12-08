@@ -77,7 +77,7 @@
     @apply col-span-2 min-w-0 max-lg:col-span-1;
   }
   .cpe-speeds {
-    @apply mb-5 grid grid-cols-[1fr_1fr_auto] gap-5 max-md:grid-cols-2;
+    @apply mb-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] items-start gap-5 max-md:grid-cols-2;
   }
   .cpe-metric {
     @apply flex min-w-0 flex-col gap-2;
@@ -371,10 +371,10 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-speeds .cpe-metric strong {
     @apply text-[2rem] leading-none;
   }
-  .cpe-speeds .cpe-metric:nth-child(3) {
+  .cpe-speeds .cpe-metric:last-child {
     @apply border-border border-l pl-5 max-md:hidden;
   }
-  .cpe-speeds .cpe-metric:nth-child(3) strong {
+  .cpe-speeds .cpe-metric:last-child strong {
     @apply text-base leading-normal;
   }
   .cpe-chart-area {
@@ -920,5 +920,50 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-cellular-drawer > header > button:focus,
   .cpe-cellular-drawer > header > button:focus-visible {
     @apply outline-none ring-0 shadow-none;
+  }
+}
+
+.cpe-dashboard {
+  .cpe-traffic-quota {
+    @apply border-border grid grid-cols-3 gap-5 border-l pl-5 max-md:col-span-2 max-md:gap-3 max-md:border-t max-md:border-l-0 max-md:pt-3 max-md:pl-0;
+  }
+  .cpe-quota-item {
+    @apply flex min-w-0 flex-col gap-2;
+    > span {
+      @apply text-sm whitespace-nowrap;
+    }
+    > strong {
+      @apply text-foreground text-base leading-normal font-normal whitespace-nowrap tabular-nums;
+    }
+    > small {
+      @apply text-sm whitespace-nowrap;
+    }
+  }
+  .cpe-nat-card {
+    @apply flex flex-col justify-between gap-2.5;
+  }
+  .cpe-nat-head {
+    @apply flex items-center justify-between gap-2;
+  }
+  .cpe-nat-badge {
+    @apply m-0 inline-flex min-h-0 w-fit max-w-full cursor-pointer items-center rounded-full border-0 px-3 py-1 text-sm font-semibold shadow-none transition-opacity hover:opacity-85 focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+    &.is-good {
+      @apply bg-emerald-500/12 text-emerald-700 dark:text-emerald-400;
+    }
+    &.is-info {
+      @apply bg-sky-500/12 text-sky-700 dark:text-sky-400;
+    }
+    &.is-warn {
+      @apply bg-amber-500/15 text-amber-700 dark:text-amber-400;
+    }
+    &.is-bad {
+      @apply bg-rose-500/12 text-rose-700 dark:text-rose-400;
+    }
+    &.is-muted {
+      @apply bg-muted text-muted-foreground;
+    }
+  }
+  .cpe-nat-foot {
+    @apply flex items-center justify-between gap-2;
   }
 }

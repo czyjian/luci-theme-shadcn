@@ -1,0 +1,20 @@
+{
+  "shadcn-nat": {
+    "description": "NAT type detection via STUN",
+    "read": {
+      "ubus": {
+        "shadcn.nat": [
+          "status",
+          "detect"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "shadcn.nat": [
+          "detect"
+        ]
+      }
+    }
+  }
+}
