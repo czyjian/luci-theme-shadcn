@@ -182,6 +182,20 @@ return baseclass.extend({
         }
       };
 
+      const P = HTMLSelectElement.prototype;
+      for (const k of ["value", "selectedIndex"]) {
+        const d = Object.getOwnPropertyDescriptor(P, k);
+        if (d)
+          Object.defineProperty(select, k, {
+            configurable: 1,
+            get: () => d.get.call(select),
+            set: (v) => {
+              d.set.call(select, v);
+              sync();
+            },
+          });
+      }
+
       let menu = null;
       let activeIndex = -1;
       let optionButtons = [];
