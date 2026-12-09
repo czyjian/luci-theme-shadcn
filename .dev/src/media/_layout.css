@@ -29,6 +29,10 @@ html[data-sidebar-collapsed="true"] #sidebar {
     scrollbar-width: none;
   }
 
+  .sidebar-logo {
+    cursor: pointer;
+  }
+
   .sidebar-brand-text,
   .sidebar-label,
   .sidebar-chevron,
@@ -51,7 +55,10 @@ html[data-sidebar-collapsed="true"] #sidebar {
 }
 
 .sidebar-brand {
-  @apply text-sidebar-fg flex min-w-0 flex-1 items-center gap-2 no-underline;
+  @apply text-sidebar-fg flex h-8 min-w-0 flex-1 items-center gap-2 no-underline;
+  &:hover {
+    text-decoration: none;
+  }
 }
 
 .sidebar-logo {
@@ -59,10 +66,18 @@ html[data-sidebar-collapsed="true"] #sidebar {
   height: 24px;
   max-width: none;
   flex-shrink: 0;
+  cursor: default;
 }
 
 .sidebar-brand-text {
   @apply truncate font-semibold;
+  border-radius: 6px;
+  padding: 4px 6px;
+  margin-left: -4px;
+}
+
+.sidebar-brand-text:hover {
+  background: var(--sidebar-accent);
 }
 
 .sidebar-toggle {

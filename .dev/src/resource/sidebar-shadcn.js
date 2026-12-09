@@ -125,6 +125,8 @@ return baseclass.extend({
         ) {
           e.preventDefault();
           this.toggleCollapse();
+        } else if (e.target && e.target.closest(".sidebar-logo")) {
+          e.preventDefault();
         }
       });
     }
