@@ -102,7 +102,11 @@ return baseclass.extend({
       if (!e.matches) this._hideCollapsedPopover();
     });
 
-    const collapsed = localStorage.getItem(SIDEBAR_KEY) === "true";
+    const savedSidebar = localStorage.getItem(SIDEBAR_KEY);
+    const collapsed =
+      savedSidebar === null
+        ? document.documentElement.getAttribute("data-os") === "win"
+        : savedSidebar === "true";
     sidebar.setAttribute("data-collapsed", collapsed);
 
     const toggleBtn = document.getElementById("sidebar-toggle-btn");
