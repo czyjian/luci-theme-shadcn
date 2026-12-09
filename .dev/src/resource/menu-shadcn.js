@@ -517,13 +517,34 @@ return baseclass.extend({
             },
           },
           [
-          E("img", {
-            class: "sidebar-logo",
-            src: `${media}/images/logo.svg`,
-            alt: "Shadcn",
-            width: "24",
-            height: "24",
-          }),
+          E("span", { class: "sidebar-logo-wrap" }, [
+            E("img", {
+              class: "sidebar-logo",
+              src: `${media}/images/logo.svg`,
+              alt: "Shadcn",
+              width: "24",
+              height: "24",
+            }),
+            E("span", { class: "sidebar-logo-expand", "aria-hidden": "true" }, [
+              (() => {
+                const svg = document.createElementNS(
+                  "http://www.w3.org/2000/svg",
+                  "svg",
+                );
+                svg.setAttribute("width", "15");
+                svg.setAttribute("height", "15");
+                svg.setAttribute("viewBox", "0 0 24 24");
+                svg.setAttribute("fill", "none");
+                svg.setAttribute("stroke", "#ffffff");
+                svg.setAttribute("stroke-width", "2");
+                svg.setAttribute("stroke-linecap", "round");
+                svg.setAttribute("stroke-linejoin", "round");
+                svg.innerHTML =
+                  '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>';
+                return svg;
+              })(),
+            ]),
+          ]),
           E("span", { class: "sidebar-brand-text" }, [host]),
         ]),
         E(

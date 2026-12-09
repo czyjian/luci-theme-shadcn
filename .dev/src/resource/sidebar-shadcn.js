@@ -125,7 +125,7 @@ return baseclass.extend({
         ) {
           e.preventDefault();
           this.toggleCollapse();
-        } else if (e.target && e.target.closest(".sidebar-logo")) {
+        } else if (e.target && e.target.closest(".sidebar-logo-wrap")) {
           e.preventDefault();
         }
       });
