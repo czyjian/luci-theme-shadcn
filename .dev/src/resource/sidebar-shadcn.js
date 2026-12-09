@@ -115,6 +115,19 @@ return baseclass.extend({
         }
       });
     }
+    const brandLink = sidebar.querySelector(".sidebar-brand");
+    if (brandLink) {
+      brandLink.addEventListener("click", (e) => {
+        if (
+          !this._mobileQuery.matches &&
+          document.documentElement.getAttribute("data-sidebar-collapsed") ===
+            "true"
+        ) {
+          e.preventDefault();
+          this.toggleCollapse();
+        }
+      });
+    }
 
     this._initAccordion();
     this._initCollapsedPopover();

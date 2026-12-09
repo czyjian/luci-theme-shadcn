@@ -499,7 +499,24 @@ return baseclass.extend({
 
     sidebar.appendChild(
       E("div", { class: "sidebar-header" }, [
-        E("a", { class: "sidebar-brand", href: "/" }, [
+        E(
+          "a",
+          {
+            class: "sidebar-brand",
+            href: "/",
+            click: (e) => {
+              if (
+                document.documentElement.getAttribute(
+                  "data-sidebar-collapsed",
+                ) === "true"
+              ) {
+                e.preventDefault();
+                const btn = document.getElementById("sidebar-toggle-btn");
+                if (btn) btn.click();
+              }
+            },
+          },
+          [
           E("img", {
             class: "sidebar-logo",
             src: `${media}/images/logo.svg`,

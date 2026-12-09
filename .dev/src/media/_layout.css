@@ -21,9 +21,18 @@
 html[data-sidebar-collapsed="true"] #sidebar {
   @apply md:w-12;
 
+  .sidebar-header {
+    @apply md:pr-0;
+  }
+
+  .sidebar-nav {
+    scrollbar-width: none;
+  }
+
   .sidebar-brand-text,
   .sidebar-label,
   .sidebar-chevron,
+  .sidebar-toggle,
   .icon-collapse {
     @apply md:hidden;
   }
@@ -38,15 +47,18 @@ html[data-sidebar-collapsed="true"] #sidebar {
 }
 
 .sidebar-header {
-  @apply flex h-14 shrink-0 items-center justify-between px-3;
+  @apply flex h-14 shrink-0 items-center justify-between pl-2.5 pr-3;
 }
 
 .sidebar-brand {
-  @apply text-sidebar-fg flex min-w-0 flex-1 items-center gap-2 truncate no-underline;
+  @apply text-sidebar-fg flex min-w-0 flex-1 items-center gap-2 no-underline;
 }
 
 .sidebar-logo {
-  @apply shrink-0;
+  width: 24px;
+  height: 24px;
+  max-width: none;
+  flex-shrink: 0;
 }
 
 .sidebar-brand-text {
