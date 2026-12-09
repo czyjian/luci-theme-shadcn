@@ -195,6 +195,7 @@
     }
   }
   .cpe-sms-unread {
+    zoom: 1.05;
     @apply bg-primary-a15 text-primary inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium;
     &[hidden] {
       @apply hidden;
@@ -444,7 +445,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply bg-info-a10 text-info;
   }
   .cpe-interface-status {
-    @apply bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-1 text-xs font-medium;
+    @apply bg-muted text-muted-foreground shrink-0 rounded-full px-2.5 py-1 text-[0.8125rem] font-medium;
   }
   .cpe-interface-status.is-online {
     @apply bg-success-a10 text-success;
