@@ -75,6 +75,11 @@ input[type="checkbox"] {
   &:checked::after {
     transform: translate(16px, -50%);
   }
+  &:focus,
+  &:focus::before {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 .cbi-checkbox {
