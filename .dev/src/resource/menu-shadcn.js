@@ -45,6 +45,7 @@ return baseclass.extend({
     // authoritative tree loads; the sidebar's nav handlers are delegated.
     this.renderSidebarChrome();
     this.initUciIndicator();
+    this.initCustomSelects();
     document.dispatchEvent(new Event("shadcn-sidebar-ready"));
     // Package upgrades must discard LuCI's cached menu titles and view paths.
     try {
@@ -61,6 +62,332 @@ return baseclass.extend({
       this.cacheSidebar();
       window.addEventListener("pagehide", () => this.cacheSidebar());
     });
+  },
+
+  initCustomSelects() {
+    if (
+      window.__shadcnSelectInit ||
+      typeof document === "undefined" ||
+      typeof MutationObserver === "undefined" ||
+      typeof document.createElement !== "function"
+    )
+      return;
+    window.__shadcnSelectInit = true;
+    if (!document.getElementById("shadcn-select-styles") && document.head) {
+      const style = document.createElement("style");
+      style.id = "shadcn-select-styles";
+      style.textContent =
+        "select.shadcn-select-enhanced{display:none!important}" +
+        ".shadcn-select{position:relative;display:inline-flex;max-width:100%;vertical-align:middle}" +
+        ".shadcn-select-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:13.125rem;max-width:100%;padding:.375rem .75rem;border:1px solid var(--input);border-radius:.5rem;background:var(--background);color:var(--foreground);font:400 .875rem/1.25rem inherit;text-align:left;cursor:pointer;box-shadow:none}" +
+        "@media(min-width:768px){.shadcn-select-trigger{max-width:25rem}}" +
+        ".shadcn-select-trigger:hover{background:var(--muted)}" +
+        ".shadcn-select-trigger:focus{outline:none}" +
+        ".shadcn-select-trigger:focus-visible,.shadcn-select[data-open='true'] .shadcn-select-trigger{border-color:var(--primary);box-shadow:0 0 0 2px var(--ring)}" +
+        ".shadcn-select-trigger:disabled{cursor:not-allowed;opacity:.4}" +
+        ".shadcn-select-label{min-width:0;flex:1 1 0%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+        ".shadcn-select-chevron{width:1rem;height:1rem;flex-shrink:0;color:var(--muted-foreground);transition:transform .15s}" +
+        ".shadcn-select[data-open='true'] .shadcn-select-chevron{transform:rotate(180deg)}" +
+        ".cpe-hero .shadcn-select-trigger,.cpe-connection-filters .shadcn-select-trigger,table .shadcn-select-trigger{min-width:0}" +
+        ".shadcn-select-menu{position:fixed;z-index:9999;margin:0;padding:.25rem;max-height:min(18rem,45dvh);list-style:none;overflow-y:auto;border:1px solid var(--border);border-radius:.5rem;background:var(--panel-bg);color:var(--foreground);box-shadow:0 10px 15px -3px rgb(0 0 0/.12)}" +
+        ".shadcn-select-option{display:flex;align-items:center;width:100%;min-height:2.25rem;padding:.375rem .75rem;border-radius:.375rem;color:var(--muted-foreground);font-size:.875rem;font-weight:500;cursor:pointer}" +
+        ".shadcn-select-option:hover,.shadcn-select-option.is-active:not([aria-selected='true']){background:var(--muted);color:var(--foreground)}" +
+        ".shadcn-select-option[aria-selected='true']{background:var(--primary-a15);color:var(--primary)}" +
+        ".shadcn-select-option[aria-disabled='true']{pointer-events:none;opacity:.4}" +
+        ".shadcn-select-group{padding:.5rem .75rem .25rem;color:var(--muted-foreground);font-size:.75rem;font-weight:600}";
+      document.head.appendChild(style);
+    }
+
+    let activeClose = null;
+    const enhanceMap = new WeakMap();
+
+    const shouldEnhance = (el) => {
+      if (!el || el.tagName !== "SELECT") return false;
+      if (el.dataset.shadcnEnhanced === "1" || el.dataset.nativeSelect === "1")
+        return false;
+      if (el.multiple || (el.size && el.size > 1)) return false;
+      if (el.closest(".cbi-dropdown")) return false;
+      return true;
+    };
+
+    const enhanceSelect = (select) => {
+      const existing = enhanceMap.get(select);
+      if (existing) {
+        if (select.isConnected && select.nextElementSibling !== existing.wrapper) {
+          select.after(existing.wrapper);
+        }
+        existing.sync();
+        return;
+      }
+      if (!shouldEnhance(select)) return;
+      select.dataset.shadcnEnhanced = "1";
+      select.classList.add("shadcn-select-enhanced");
+
+      const wrapper = document.createElement("span");
+      wrapper.className = "shadcn-select";
+
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "shadcn-select-trigger";
+      trigger.setAttribute("aria-haspopup", "listbox");
+      trigger.setAttribute("aria-expanded", "false");
+
+      const labelEl = document.createElement("span");
+      labelEl.className = "shadcn-select-label";
+
+      const chevron = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "svg",
+      );
+      chevron.setAttribute("viewBox", "0 0 24 24");
+      chevron.setAttribute("fill", "none");
+      chevron.setAttribute("stroke", "currentColor");
+      chevron.setAttribute("stroke-width", "2");
+      chevron.setAttribute("stroke-linecap", "round");
+      chevron.setAttribute("stroke-linejoin", "round");
+      chevron.setAttribute("aria-hidden", "true");
+      chevron.setAttribute("class", "shadcn-select-chevron");
+      const path = document.createElementNS(
+        "http://www.w3.org/2000/svg",
+        "path",
+      );
+      path.setAttribute("d", "m6 9 6 6 6-6");
+      chevron.appendChild(path);
+
+      trigger.appendChild(labelEl);
+      trigger.appendChild(chevron);
+      wrapper.appendChild(trigger);
+      select.after(wrapper);
+
+      const sync = () => {
+        if (!select.isConnected) {
+          wrapper.remove();
+          return;
+        }
+        const opt =
+          select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+        labelEl.textContent = opt ? opt.textContent : "";
+        trigger.disabled = !!select.disabled;
+        const isHidden =
+          select.hidden ||
+          select.style.display === "none" ||
+          select.classList.contains("hidden");
+        wrapper.hidden = isHidden;
+        wrapper.style.display = isHidden ? "none" : "";
+        if (select.style.width) wrapper.style.width = select.style.width;
+        if (select.style.width) trigger.style.width = "100%";
+        else {
+          wrapper.style.width = "";
+          trigger.style.width = "";
+        }
+      };
+
+      let menu = null;
+      let activeIndex = -1;
+      let optionButtons = [];
+
+      const closeMenu = (restoreFocus) => {
+        if (!menu) return;
+        menu.remove();
+        menu = null;
+        optionButtons = [];
+        activeIndex = -1;
+        wrapper.removeAttribute("data-open");
+        trigger.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", onDocPointer, true);
+        window.removeEventListener("resize", onViewportChange);
+        window.removeEventListener("scroll", onScroll, true);
+        if (activeClose === closeMenu) activeClose = null;
+        if (restoreFocus) trigger.focus({ preventScroll: true });
+      };
+
+      const onDocPointer = (e) => {
+        if (wrapper.contains(e.target) || (menu && menu.contains(e.target)))
+          return;
+        closeMenu(false);
+      };
+
+      const onViewportChange = () => closeMenu(false);
+      const onScroll = (e) => {
+        if (menu && menu.contains(e.target)) return;
+        closeMenu(false);
+      };
+
+      const setActive = (idx) => {
+        if (!optionButtons.length) return;
+        const next = Math.max(0, Math.min(optionButtons.length - 1, idx));
+        optionButtons.forEach((b, i) =>
+          b.classList.toggle("is-active", i === next),
+        );
+        activeIndex = next;
+        optionButtons[next].scrollIntoView({ block: "nearest" });
+      };
+
+      const openMenu = () => {
+        if (trigger.disabled) return;
+        if (menu) {
+          closeMenu(false);
+          return;
+        }
+        if (activeClose) activeClose(false);
+
+        menu = document.createElement("ul");
+        menu.className = "shadcn-select-menu";
+        menu.setAttribute("role", "listbox");
+        optionButtons = [];
+
+        const appendOption = (opt) => {
+          const li = document.createElement("li");
+          li.className = "shadcn-select-option";
+          li.setAttribute("role", "option");
+          const isSel = opt.selected;
+          li.setAttribute("aria-selected", isSel ? "true" : "false");
+          if (opt.disabled) li.setAttribute("aria-disabled", "true");
+          li.textContent = opt.textContent;
+          if (!opt.disabled) {
+            const idx = optionButtons.length;
+            optionButtons.push(li);
+            if (isSel) activeIndex = idx;
+            li.addEventListener("click", (e) => {
+              e.stopPropagation();
+              if (select.value !== opt.value) {
+                select.value = opt.value;
+                select.dispatchEvent(new Event("input", { bubbles: true }));
+                select.dispatchEvent(new Event("change", { bubbles: true }));
+              } else {
+                sync();
+              }
+              closeMenu(true);
+            });
+          }
+          menu.appendChild(li);
+        };
+
+        Array.from(select.children).forEach((child) => {
+          if (child.tagName === "OPTGROUP") {
+            const grp = document.createElement("li");
+            grp.className = "shadcn-select-group";
+            grp.setAttribute("role", "presentation");
+            grp.textContent = child.label || "";
+            menu.appendChild(grp);
+            Array.from(child.children).forEach((opt) => {
+              if (opt.tagName === "OPTION") appendOption(opt);
+            });
+          } else if (child.tagName === "OPTION") {
+            appendOption(child);
+          }
+        });
+
+        const host = select.closest("dialog[open]") || document.body;
+        host.appendChild(menu);
+
+        const rect = trigger.getBoundingClientRect();
+        const vh = window.innerHeight || document.documentElement.clientHeight;
+        const vw = window.innerWidth || document.documentElement.clientWidth;
+        const spaceBelow = vh - rect.bottom - 8;
+        const spaceAbove = rect.top - 8;
+        const menuRect = menu.getBoundingClientRect();
+        const openUp = spaceBelow < Math.min(menuRect.height, 220) && spaceAbove > spaceBelow;
+
+        menu.style.minWidth = `${Math.max(rect.width, 120)}px`;
+        menu.style.maxWidth = `${Math.max(200, vw - 16)}px`;
+        menu.style.left = `${Math.max(8, Math.min(rect.left, vw - Math.max(rect.width, menuRect.width) - 8))}px`;
+        if (openUp) {
+          menu.style.bottom = `${vh - rect.top + 4}px`;
+          menu.style.top = "auto";
+        } else {
+          menu.style.top = `${rect.bottom + 4}px`;
+          menu.style.bottom = "auto";
+        }
+
+        wrapper.setAttribute("data-open", "true");
+        trigger.setAttribute("aria-expanded", "true");
+        activeClose = closeMenu;
+
+        if (activeIndex >= 0 && optionButtons[activeIndex]) {
+          optionButtons[activeIndex].scrollIntoView({ block: "nearest" });
+        }
+
+        document.addEventListener("pointerdown", onDocPointer, true);
+        window.addEventListener("resize", onViewportChange);
+        window.addEventListener("scroll", onScroll, true);
+      };
+
+      trigger.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        openMenu();
+      });
+
+      trigger.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (menu) {
+            e.preventDefault();
+            closeMenu(true);
+          }
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (!menu) openMenu();
+          setActive(activeIndex + 1);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (!menu) openMenu();
+          setActive(activeIndex - 1);
+        } else if (e.key === "Enter" || e.key === " ") {
+          if (menu && activeIndex >= 0 && optionButtons[activeIndex]) {
+            e.preventDefault();
+            optionButtons[activeIndex].click();
+          }
+        }
+      });
+
+      select.addEventListener("change", sync);
+
+      const selectObserver = new MutationObserver(sync);
+      selectObserver.observe(select, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["disabled", "hidden", "style", "class"],
+      });
+
+      enhanceMap.set(select, { wrapper, sync, closeMenu, selectObserver });
+      sync();
+    };
+
+    const scan = (root) => {
+      if (!root || !root.querySelectorAll) return;
+      if (root.tagName === "SELECT") enhanceSelect(root);
+      root.querySelectorAll("select").forEach(enhanceSelect);
+    };
+
+    if (document.body) {
+      scan(document.body);
+      const bodyObserver = new MutationObserver((mutations) => {
+        for (const m of mutations) {
+          m.addedNodes.forEach((n) => {
+            if (n.nodeType === 1) scan(n);
+          });
+          m.removedNodes.forEach((n) => {
+            if (n.nodeType !== 1) return;
+            const list =
+              n.tagName === "SELECT"
+                ? [n]
+                : n.querySelectorAll
+                  ? Array.from(n.querySelectorAll("select"))
+                  : [];
+            list.forEach((s) => {
+              const info = enhanceMap.get(s);
+              if (info && !s.isConnected) {
+                info.closeMenu(false);
+                info.wrapper.remove();
+              }
+            });
+          });
+        }
+      });
+      bodyObserver.observe(document.body, { childList: true, subtree: true });
+    }
   },
 
   /**

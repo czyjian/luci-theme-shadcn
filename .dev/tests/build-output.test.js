@@ -68,15 +68,16 @@ test("production assets stay within raw-transfer budgets", () => {
   // 17.5K: palette tabs (third-level nodes, redirect-parent folding, legacy
   // recents mapping, parent-aware scoring, per-segment path words) added
   // ~1.2 KB; the admin total below moved by the same amount.
-  assert.ok(menu <= 17_500, `menu-shadcn.js ${menu} B exceeds 17.5 KB`);
+  // 26K: includes the global custom <select> enhancer (+7.5 KB).
+  assert.ok(menu <= 26_000, `menu-shadcn.js ${menu} B exceeds 26 KB`);
   // 18 KiB: bounded dependency prewarm adds 2,035 B raw / 778 B gzip,
   // with a two-request limit, retry/timeout handling and data-saver gates.
   assert.ok(router <= 18_432, `router-shadcn.js ${router} B exceeds 18 KiB`);
   assert.ok(sidebar <= 12_000, `sidebar-shadcn.js ${sidebar} B exceeds 12 KB`);
   assert.ok(
-    // Includes the scoped mobile update-table layout (+506 B).
-    main + menu + router + sidebar + font <= 232_000,
-    "admin assets exceed 232,000 B",
+    // Includes the scoped mobile update-table layout (+506 B) and custom select enhancer.
+    main + menu + router + sidebar + font <= 242_000,
+    "admin assets exceed 242,000 B",
   );
   assert.ok(login + font + logo <= 60_000, "login assets exceed 60 KB");
 });

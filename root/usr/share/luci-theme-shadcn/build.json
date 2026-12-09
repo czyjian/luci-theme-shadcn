@@ -1,15 +1,1 @@
-{
-  "schema": 1,
-  "component": "theme",
-  "repository": "czyjian/luci-theme-shadcn",
-  "version": "0.6.3-r2026120801",
-  "revision": "a4882fb445c5c6b1a084468c7a788661bc551909",
-  "modified": true,
-  "build_id": "e3255aa45523d8c1",
-  "files": {
-    "/www/luci-static/resources/view/shadcn/cpe.js": "bd41c20f11d435e7300ee12159f81deb8a70708abee3c021a2bb51b59e574c9b",
-    "/www/luci-static/resources/view/shadcn/updates.js": "aa9c595dd9e7734e50de9637db7abe1301ff18930196fc0933b21dddc99ff7bb",
-    "/www/luci-static/shadcn/main.css": "06be8973725b11496ecc5ae931bec2a27b465dead58a49914d5936689769a3db",
-    "/www/luci-static/shadcn/cpe.css": "4333473486d2b3f74b4d9fd765202e82c2d646d0a5aab3a1733878b3dde3fe53"
-  }
-}
+{"schema":1,"component":"theme","repository":"czyjian/luci-theme-shadcn","version":"0.6.3-r2026120803","revision":"57c064577c6b420f1e50cf12b82da8c1f573feae","modified":false,"build_id":"bed1faf75e68f869","files":{"/www/luci-static/resources/view/shadcn/cpe.js":"bd41c20f11d435e7300ee12159f81deb8a70708abee3c021a2bb51b59e574c9b","/www/luci-static/resources/view/shadcn/updates.js":"aa9c595dd9e7734e50de9637db7abe1301ff18930196fc0933b21dddc99ff7bb","/www/luci-static/shadcn/main.css":"06be8973725b11496ecc5ae931bec2a27b465dead58a49914d5936689769a3db","/www/luci-static/shadcn/cpe.css":"4333473486d2b3f74b4d9fd765202e82c2d646d0a5aab3a1733878b3dde3fe53"}}
