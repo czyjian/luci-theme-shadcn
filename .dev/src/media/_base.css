@@ -43,6 +43,10 @@
   --font-sans: "MiSans-VF", "Inter Variable", system-ui, -apple-system, sans-serif;
 }
 
+#sidebar,.sidebar-collapsed-popover{zoom:1.1025}
+header.card-header{zoom:1.05}
+html:not(:has(.cpe-dashboard)) #maincontent{zoom:1.05}
+
 html {
   @apply bg-background text-foreground font-sans text-sm;
 

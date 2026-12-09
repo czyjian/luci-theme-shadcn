@@ -63,7 +63,7 @@ test("production assets stay within raw-transfer budgets", () => {
   const logo = bytes("shadcn/images/logo.svg");
 
   // Includes the accepted dev2 update cards (+3.8 KB raw).
-  assert.ok(main <= 136_000, `main.css ${main} B exceeds 136 KB`);
+  assert.ok(main <= 137_000, `main.css ${main} B exceeds 137 KB`);
   assert.ok(login <= 11_000, `login.css ${login} B exceeds 11 KB`);
   // 17.5K: palette tabs (third-level nodes, redirect-parent folding, legacy
   // recents mapping, parent-aware scoring, per-segment path words) added
