@@ -79,7 +79,7 @@ function restore({
   stamp = "lang:user:session:version",
   cachedStamp = stamp,
   menu = {},
-  version = 2,
+  version = 3,
 } = {}) {
   const sidebar = {
     innerHTML: "",
@@ -122,7 +122,7 @@ test("pre-paint sidebar cache is invalidated by identity, version and LuCI menu 
     { cachedStamp: "lang:user:session:old-version" },
     { cachedStamp: "other-lang:user:session:version" },
     { menu: null },
-    { version: 1 },
+    { version: 2 },
   ])
     assert.equal(restore(options), "", JSON.stringify(options));
   assert.match(header, /ctx\?\.authsession/);

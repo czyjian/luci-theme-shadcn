@@ -1,0 +1,94 @@
+/* Shared page chrome; keep native LuCI form, tab, and navigation behavior. */
+#sidebar {
+  @apply md:w-56;
+}
+.sidebar-header {
+  @apply border-sidebar-border mb-2 h-16 border-b px-3.5;
+}
+.sidebar-nav {
+  @apply px-2.5;
+}
+.sidebar-nav-parent,
+.sidebar-sub-link,
+.sidebar-logout {
+  @apply min-h-9 rounded-lg;
+}
+.sidebar-sub-item.active .sidebar-sub-link {
+  @apply bg-sidebar-active-bg;
+}
+#main-wrapper {
+  @apply min-w-0 md:py-3 md:pr-3;
+}
+.content-card {
+  @apply md:rounded-2xl;
+}
+.card-header {
+  @apply h-14 px-4 md:px-6;
+}
+.topbar-breadcrumb {
+  @apply min-w-0;
+  .breadcrumb-item {
+    @apply truncate;
+  }
+}
+#maincontent {
+  @apply bg-background max-md:p-3 md:p-6 xl:px-8;
+
+  > :is(.cbi-map, #view, .cbi-section) {
+    @apply min-w-0;
+  }
+  :where(.cbi-map) > h2 {
+    @apply mb-5 text-2xl font-semibold tracking-tight;
+  }
+  :where(.cbi-map) .cbi-page-actions {
+    @apply border-panel-border;
+  }
+  :where(.cbi-map, .cbi-section) > :is(h2, h3, .panel-title) {
+    @apply tracking-tight;
+  }
+  :where(.cbi-section) :is(td, .td) {
+    @apply tabular-nums;
+  }
+  :where(.cbi-section) legend {
+    @apply font-semibold tracking-tight;
+  }
+}
+
+.sidebar-section-label {
+  @apply text-sidebar-muted mt-4 mb-1 pl-2 text-[0.6875rem] font-semibold tracking-[0.12em] uppercase;
+
+  &:first-child {
+    @apply mt-0;
+  }
+}
+html[data-sidebar-collapsed="true"] .sidebar-section-label {
+  @apply md:hidden;
+}
+
+#maincontent .cbi-section:not([data-tab-title]),
+#maincontent .cbi-section[data-tab-active="true"] {
+  @apply rounded-2xl shadow-xs max-md:p-3.5;
+}
+#maincontent .cbi-section .tr.th {
+  @apply bg-label-surface;
+}
+
+/* A dark navigation rail anchors both light and dark content. Keep token
+   overrides inside the rail; collapsed popovers still follow the active mode. */
+#sidebar {
+  --sidebar-bg: oklch(0.23 0.044 254);
+  --sidebar-foreground: oklch(0.96 0.012 249);
+  --sidebar-muted: oklch(0.78 0.022 249);
+  --sidebar-accent: oklch(0.32 0.046 254);
+  --sidebar-accent-fg: oklch(0.97 0.01 249);
+  --sidebar-active-bg: oklch(0.37 0.092 251);
+  --sidebar-active-fg: oklch(0.96 0.028 246);
+  --sidebar-border: oklch(0.35 0.039 254);
+
+  :is(.sidebar-icon, .sidebar-toggle, .sidebar-chevron) img {
+    @apply invert;
+  }
+  .sidebar-logo {
+    @apply border-sidebar-border rounded-md border;
+  }
+}

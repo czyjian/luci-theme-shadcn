@@ -53,7 +53,8 @@ test("periodic dashboard updates never detach the live SVG card or replace its c
     );
     assert.equal(speed.parent, grid);
     assert.equal(grid.parent, container);
-    assert.equal(container.children[2], grid);
+    assert.equal(container.children[1], grid);
+    assert.equal(container.children[2], state.stats);
     assert.equal(grid.children[0], speed);
     assert.equal(container.children.length, 3);
   }

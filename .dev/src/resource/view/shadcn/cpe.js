@@ -226,8 +226,8 @@ function replaceLiveCards(container, previous, hero, stats, speed, signals) {
   if (!previous) {
     container.append(
       hero,
-      stats,
       E("div", { class: "cpe-main-grid" }, [speed, signals]),
+      stats,
     );
   } else {
     previous.hero.replaceWith(hero);
@@ -2563,14 +2563,17 @@ return view.extend({
               icon("antenna"),
             ),
             E("div", { class: "cpe-device" }, [
-              E("h3", {}, name),
+              E("div", { class: "cpe-eyebrow" }, "5G CPE / 运行总览"),
+              E("h2", {}, name),
               E(
                 "span",
                 { class: "cpe-muted" },
-                (data[1] || {}).hostname +
-                  " · " +
-                  ((data[1] || {}).release || {}).distribution +
-                  " · 连接、信号与流量，一目了然。",
+                [
+                  (data[1] || {}).hostname,
+                  ((data[1] || {}).release || {}).distribution,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
               ),
             ]),
           ]),
@@ -2578,7 +2581,7 @@ return view.extend({
         E(
           "span",
           { class: "cpe-status " + (connected ? "is-online" : "") },
-          connected ? "● 蜂窝已连接" : "○ 蜂窝未连接",
+          connected ? "蜂窝已连接" : "蜂窝未连接",
         ),
         E("div", { class: "cpe-hero-meta" }, [
           detail("运营商", isp(s.ISP, c.MCC, c.MNC)),

@@ -2,10 +2,10 @@
  * Issue #9: an RGB body background lets OpenClash correctly detect light/dark.
  * Values come from the original Shadcn background tokens. */
 body[data-page^="admin-services-openclash"] {
-  background-color: #f9fafd;
+  background-color: #eef4fa;
 }
 html[data-darkmode="true"] body[data-page^="admin-services-openclash"] {
-  background-color: #0c0d0f;
+  background-color: #0a141f;
 }
 body[data-page^="admin-services-openclash"] .oc,
 body[data-page^="admin-services-openclash"] .oc :where(div, span, p, a, button, input, select, textarea, label, h1, h2, h3, h4, h5, h6, th, td, li) {

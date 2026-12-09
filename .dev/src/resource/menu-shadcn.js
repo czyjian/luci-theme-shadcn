@@ -33,6 +33,20 @@ const ICON_MAP = {
   default: "layout-dashboard",
 };
 
+// Group only entries returned by LuCI. Its menu/ACL tree is authoritative.
+const NAV_GROUP = {
+  cpe: 0,
+  modem: 0,
+  status: 0,
+  network: 1,
+  vpn: 1,
+  system: 2,
+};
+
+function menuGroup(section) {
+  return NAV_GROUP[section.name] ?? 2;
+}
+
 /** sessionStorage key replayed pre-paint by the inline script in header.ut */
 const CACHE_KEY = "shadcn.sidebar.cache";
 
@@ -113,7 +127,10 @@ return baseclass.extend({
     const enhanceSelect = (select) => {
       const existing = enhanceMap.get(select);
       if (existing) {
-        if (select.isConnected && select.nextElementSibling !== existing.wrapper) {
+        if (
+          select.isConnected &&
+          select.nextElementSibling !== existing.wrapper
+        ) {
           select.after(existing.wrapper);
         }
         existing.sync();
@@ -165,7 +182,9 @@ return baseclass.extend({
           return;
         }
         const opt =
-          select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+          select.selectedIndex >= 0
+            ? select.options[select.selectedIndex]
+            : null;
         labelEl.textContent = opt ? opt.textContent : "";
         trigger.disabled = !!select.disabled;
         const isHidden =
@@ -301,7 +320,9 @@ return baseclass.extend({
         const spaceBelow = vh - rect.bottom - 8;
         const spaceAbove = rect.top - 8;
         const menuRect = menu.getBoundingClientRect();
-        const openUp = spaceBelow < Math.min(menuRect.height, 220) && spaceAbove > spaceBelow;
+        const openUp =
+          spaceBelow < Math.min(menuRect.height, 220) &&
+          spaceAbove > spaceBelow;
 
         menu.style.minWidth = `${Math.max(rect.width, 120)}px`;
         menu.style.maxWidth = `${Math.max(200, vw - 16)}px`;
@@ -418,7 +439,7 @@ return baseclass.extend({
       sessionStorage.setItem(
         CACHE_KEY,
         JSON.stringify({
-          v: 2,
+          v: 3,
           stamp: document.body.dataset.navStamp,
           html: sidebar.innerHTML,
           scroll: nav.scrollTop || 0,
@@ -531,36 +552,41 @@ return baseclass.extend({
             },
           },
           [
-          E("span", { class: "sidebar-logo-wrap" }, [
-            E("img", {
-              class: "sidebar-logo",
-              src: `${media}/images/logo.svg`,
-              alt: "Shadcn",
-              width: "24",
-              height: "24",
-            }),
-            E("span", { class: "sidebar-logo-expand", "aria-hidden": "true" }, [
-              (() => {
-                const svg = document.createElementNS(
-                  "http://www.w3.org/2000/svg",
-                  "svg",
-                );
-                svg.setAttribute("width", "15");
-                svg.setAttribute("height", "15");
-                svg.setAttribute("viewBox", "0 0 24 24");
-                svg.setAttribute("fill", "none");
-                svg.setAttribute("stroke", "#ffffff");
-                svg.setAttribute("stroke-width", "2");
-                svg.setAttribute("stroke-linecap", "round");
-                svg.setAttribute("stroke-linejoin", "round");
-                svg.innerHTML =
-                  '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>';
-                return svg;
-              })(),
+            E("span", { class: "sidebar-logo-wrap" }, [
+              E("img", {
+                class: "sidebar-logo",
+                src: `${media}/images/logo.svg`,
+                alt: "Shadcn",
+                width: "24",
+                height: "24",
+              }),
+              E(
+                "span",
+                { class: "sidebar-logo-expand", "aria-hidden": "true" },
+                [
+                  (() => {
+                    const svg = document.createElementNS(
+                      "http://www.w3.org/2000/svg",
+                      "svg",
+                    );
+                    svg.setAttribute("width", "15");
+                    svg.setAttribute("height", "15");
+                    svg.setAttribute("viewBox", "0 0 24 24");
+                    svg.setAttribute("fill", "none");
+                    svg.setAttribute("stroke", "#ffffff");
+                    svg.setAttribute("stroke-width", "2");
+                    svg.setAttribute("stroke-linecap", "round");
+                    svg.setAttribute("stroke-linejoin", "round");
+                    svg.innerHTML =
+                      '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>';
+                    return svg;
+                  })(),
+                ],
+              ),
             ]),
-          ]),
-          E("span", { class: "sidebar-brand-text" }, [host]),
-        ]),
+            E("span", { class: "sidebar-brand-text" }, [host]),
+          ],
+        ),
         E(
           "button",
           {
@@ -728,7 +754,17 @@ return baseclass.extend({
       foot.hidden = true;
     }
 
-    children.forEach((section) => {
+    const order = ["cpe", "modem", "status", "network", "vpn", "system"];
+    const rank = (section) => {
+      const index = order.indexOf(section.name);
+      return index < 0 ? order.length : index;
+    };
+    const ordered = children
+      .slice()
+      .sort((a, b) => menuGroup(a) - menuGroup(b) || rank(a) - rank(b));
+    let group = -1;
+    const labels = ["5G CPE", _("Network"), _("System")];
+    ordered.forEach((section) => {
       if (this._isLogoutMenuItem(section) && foot) {
         const isActive = dp[1] == section.name;
         const iconEl = this._sectionIcon(section.name, 18);
@@ -757,6 +793,12 @@ return baseclass.extend({
         return;
       }
 
+      if (group !== menuGroup(section)) {
+        group = menuGroup(section);
+        nav.appendChild(
+          E("div", { class: "sidebar-section-label" }, labels[group]),
+        );
+      }
       const subs = ui.menu.getChildren(section);
       const isActive = dp[1] == section.name;
       const iconEl = this._sectionIcon(section.name, 18);

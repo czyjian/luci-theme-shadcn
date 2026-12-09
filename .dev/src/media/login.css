@@ -223,3 +223,26 @@ html {
     linear-gradient(160deg, oklch(18% 0.12 255) 0%, oklch(10% 0.04 270) 100%)
   );
 }
+
+/* The local login shares the console's palette and hierarchy. */
+.login-form-panel {
+  @apply max-md:px-4;
+  background-image: radial-gradient(
+    ellipse at top left,
+    var(--primary-a15),
+    transparent 58%
+  );
+}
+.login-form-wrap {
+  @apply border-panel-border bg-panel-bg rounded-3xl border p-5 shadow-sm md:p-8;
+}
+.login-brand {
+  @apply mb-7;
+}
+.login-input-glass,
+.login-submit {
+  @apply rounded-xl;
+}
+.login-form-wrap :is(button, input):focus-visible {
+  @apply outline-ring outline-2 outline-offset-2;
+}

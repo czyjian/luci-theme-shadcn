@@ -992,3 +992,100 @@ body:has(.cpe-dashboard) .content-card {
     @apply border-border bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground m-0 inline-flex min-h-0 shrink-0 cursor-pointer items-center rounded-full border px-3 py-1 text-[0.8125rem] font-medium whitespace-nowrap shadow-none transition-colors focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
   }
 }
+
+/* Signal desk: one strong identity surface, then live radio/traffic, then inventory. */
+#maincontent .cpe-dashboard {
+  @apply mx-auto max-w-[96rem];
+
+  .cpe-card {
+    @apply rounded-2xl shadow-xs;
+  }
+  .cpe-hero {
+    @apply border-primary-a20 bg-panel-bg relative isolate overflow-hidden px-6 py-5 max-md:px-4;
+    background-image: linear-gradient(
+      110deg,
+      var(--primary-a15),
+      transparent 68%
+    );
+
+    &::after {
+      @apply pointer-events-none absolute inset-y-0 right-0 -z-10 w-1/2 opacity-65;
+      content: "";
+      background-image: radial-gradient(
+        var(--primary-a20) 1px,
+        transparent 1px
+      );
+      background-size: 14px 14px;
+      mask-image: linear-gradient(to left, black, transparent);
+    }
+    .cpe-device > h2 {
+      @apply m-0 text-2xl leading-tight font-semibold tracking-tight break-words md:text-3xl;
+    }
+    .cpe-device > .cpe-muted {
+      @apply mt-1 block text-xs;
+    }
+    .cpe-eyebrow {
+      @apply text-sidebar-active-fg mb-1 text-[0.6875rem] font-semibold tracking-widest;
+    }
+    .cpe-device-icon {
+      @apply rounded-2xl shadow-sm max-md:size-11;
+    }
+    .cpe-identity-row {
+      @apply gap-3 md:gap-4;
+    }
+    .cpe-status {
+      @apply border-border inline-flex items-center gap-2 border text-xs font-semibold;
+      &::before {
+        @apply size-1.5 rounded-full bg-current;
+        content: "";
+      }
+      &.is-online {
+        @apply border-success-a30;
+      }
+    }
+    .cpe-hero-meta {
+      @apply max-md:grid max-md:w-full max-md:grid-cols-2;
+    }
+    .cpe-controls {
+      @apply max-md:border-panel-border max-md:border-t max-md:pt-3;
+    }
+  }
+  .cpe-main-grid {
+    @apply lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(16rem,0.95fr)];
+  }
+  .cpe-main-grid .cpe-card-heading {
+    @apply border-panel-border mb-3 border-b pb-2;
+  }
+  .cpe-card-heading h3 {
+    @apply text-[0.9375rem] font-semibold;
+  }
+  .cpe-signal-grid > div {
+    @apply border-panel-border bg-background min-w-0 rounded-xl border p-2;
+  }
+  .cpe-signal-grid .cpe-metric strong {
+    @apply tabular-nums;
+  }
+  .cpe-range-tabs {
+    @apply border-panel-border border;
+  }
+  .cpe-summary {
+    @apply mb-4;
+  }
+  :is(
+    .cpe-interface-trigger,
+    .cpe-wireless-trigger,
+    .cpe-shortcut
+  ):focus-visible {
+    @apply outline-ring outline-2 outline-offset-2;
+  }
+}
+
+#maincontent .cpe-dashboard .cpe-traffic > .cpe-card-heading {
+  @apply max-md:flex-wrap max-md:items-center;
+  h3 {
+    @apply shrink-0;
+  }
+  .cpe-range-controls {
+    @apply max-md:ml-auto;
+  }
+}

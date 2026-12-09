@@ -41,6 +41,7 @@
 @import "./components/_palette.css";
 @import "./components/_view-transitions.css";
 @import "./components/_router.css";
+@import "./components/_signal-desk.css";
 @import "./_utilities.css";
 @import "./_shared.css";
 @import "./_reduced-motion.css";
