@@ -46,12 +46,12 @@ input[type="radio"] {
 }
 
 input[type="checkbox"] {
-  width: 2.25rem;
-  height: 1.25rem;
+  width: 36px;
+  height: 20px;
   flex-shrink: 0;
   &::before {
-    border-radius: 9999px;
-    border-color: transparent;
+    border: 0;
+    border-radius: 10px;
     background: var(--input);
   }
   &:checked::before {
@@ -59,20 +59,21 @@ input[type="checkbox"] {
   }
   &::after {
     inset: auto;
-    top: 2px;
+    top: 50%;
     left: 2px;
-    width: 1rem;
-    height: 1rem;
-    border-radius: 9999px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
     mask-image: none;
     -webkit-mask-image: none;
     background: #fff;
     opacity: 1;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    transform: translateY(-50%);
     transition: transform 0.2s;
   }
   &:checked::after {
-    transform: translateX(1rem);
+    transform: translate(16px, -50%);
   }
 }
 
