@@ -37,12 +37,14 @@ var natStatus = rpc.declare({
   method: "status",
   params: ["mode"],
   expect: {},
+  nobatch: true,
 });
 var natDetect = rpc.declare({
   object: "shadcn.nat",
   method: "detect",
   params: ["mode"],
   expect: {},
+  nobatch: true,
 });
 function modem(method) {
   return rpc.declare({
@@ -2274,6 +2276,7 @@ return view.extend({
       if (localStorage.getItem(NAT_MODE_KEY) === "global") natMode = "global";
     } catch {}
     var natState = { loading: false, data: null };
+    var natGeneration = 0;
     function formatNatTime(ts) {
       if (!ts) return "尚未检测";
       var diff = Math.max(0, Math.floor(Date.now() / 1000 - ts));
@@ -2323,7 +2326,6 @@ return view.extend({
             {
               type: "button",
               class: "cpe-nat-mode-btn",
-              disabled: natState.loading ? "" : null,
               title:
                 natMode === "cn"
                   ? "当前：国内 STUN（点击切换国际）"
@@ -2341,8 +2343,9 @@ return view.extend({
     }
     function loadNatStatus() {
       var targetMode = natMode;
+      var ticket = natGeneration;
       safe(natStatus(targetMode)).then(function (res) {
-        if (natMode !== targetMode) return;
+        if (natMode !== targetMode || ticket !== natGeneration) return;
         if (res && res.type) natState.data = res;
         syncNatCard();
         if (
@@ -2355,28 +2358,30 @@ return view.extend({
       });
     }
     function toggleNatMode() {
-      if (natState.loading) return;
+      natGeneration++;
       natMode = natMode === "cn" ? "global" : "cn";
       try {
         localStorage.setItem(NAT_MODE_KEY, natMode);
       } catch {}
       natState.data = null;
+      natState.loading = false;
       syncNatCard();
       loadNatStatus();
     }
     function runNatDetect() {
       if (natState.loading) return;
       var targetMode = natMode;
+      var ticket = ++natGeneration;
       natState.loading = true;
       syncNatCard();
       safe(natDetect(targetMode)).then(function (res) {
-        if (natMode !== targetMode) return;
+        if (natMode !== targetMode || ticket !== natGeneration) return;
         natState.loading = false;
         if (res && res.type) natState.data = res;
         syncNatCard();
       });
     }
-    loadNatStatus();
+    window.setTimeout(loadNatStatus, 0);
     var connectionDialog = connections.create();
     var cellularDrawer = cellular.create();
     var interfaceDrawer = createInterfaceDrawer();
