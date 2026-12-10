@@ -2633,7 +2633,18 @@ return view.extend({
                   Number.isFinite(n) ? String(n) : "—",
                   k === "RSRP" ? "dBm" : "dB",
                 ),
-                E("progress", { max: 100, value: pct, "aria-label": k }),
+                E("progress", {
+                  max: 100,
+                  value: pct,
+                  "aria-label": k,
+                  class: !Number.isFinite(n)
+                    ? "is-unknown"
+                    : n >= (k === "RSRP" ? -90 : k === "RSRQ" ? -10 : 20)
+                      ? "is-good"
+                      : n >= (k === "RSRP" ? -105 : k === "RSRQ" ? -15 : 5)
+                        ? "is-fair"
+                        : "is-weak",
+                }),
               ]);
             }),
           ),

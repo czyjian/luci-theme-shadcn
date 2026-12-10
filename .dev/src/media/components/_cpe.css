@@ -482,7 +482,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply flex flex-wrap items-center justify-between gap-3 pb-3;
   }
   .cpe-footer > .cpe-shortcuts {
-    @apply pb-0;
+    @apply pb-[2px];
   }
   .cpe-update-actions {
     @apply ml-auto flex shrink-0 justify-end;
@@ -934,6 +934,10 @@ body:has(.cpe-dashboard) .content-card {
 
 .cpe-dashboard .cpe-card > .cpe-card-heading > h3 {
   @apply m-0! flex min-h-8 items-center border-0! p-0! text-[1.25rem]! leading-7! font-semibold;
+  &::before {
+    content: "";
+    @apply bg-border mr-2 h-3 w-0.5 shrink-0 rounded-full;
+  }
 }
 
 .cpe-dashboard {
@@ -1004,4 +1008,116 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-nat-mode-btn {
     @apply border-border bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground m-0 inline-flex min-h-0 shrink-0 cursor-pointer items-center rounded-full border px-3 py-1 text-[0.8125rem] font-medium whitespace-nowrap shadow-none transition-colors focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
   }
+}
+
+/* Consistent dashboard actions, numeric rhythm and signal quality. */
+.cpe-dashboard {
+  .cpe-card-heading > :is(.cpe-manage, .topbar-icon-btn) {
+    @apply text-muted-foreground hover:bg-muted hover:text-foreground m-0 inline-flex size-8 min-h-8 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent p-0 shadow-none transition-colors;
+  }
+  .cpe-metric strong,
+  .cpe-detail strong,
+  .cpe-live-speed,
+  .cpe-traffic-quota {
+    @apply tabular-nums;
+  }
+  .cpe-signal-grid .cpe-metric > small {
+    @apply self-baseline text-xs leading-none whitespace-nowrap;
+  }
+  .cpe-summary > .cpe-metric {
+    @apply grid grid-rows-[2rem_minmax(2.5rem,auto)_auto] content-start gap-2;
+  }
+  .cpe-summary > .cpe-metric > strong {
+    @apply m-0 flex min-h-10 items-center leading-tight;
+  }
+  .cpe-summary > .cpe-metric > small {
+    @apply mt-0 leading-5;
+  }
+  .cpe-nat-card {
+    @apply grid grid-rows-[2rem_minmax(2.5rem,auto)_auto] content-start gap-2;
+  }
+  .cpe-nat-badge {
+    @apply self-center justify-self-start;
+  }
+  .cpe-shortcuts {
+    @apply border-border bg-panel-bg inline-flex w-fit flex-wrap items-center justify-start gap-1 rounded-lg border p-[2px];
+  }
+  .cpe-shortcuts > .cpe-shortcut {
+    @apply text-muted-foreground hover:bg-muted hover:text-foreground inline-flex h-[26px] items-center justify-center rounded-md border-0 bg-transparent px-3 py-0 text-sm leading-[20px] transition-colors;
+  }
+  .cpe-signal-grid progress {
+    &.is-good {
+      @apply accent-success;
+      &::-webkit-progress-value {
+        @apply bg-success;
+      }
+      &::-moz-progress-bar {
+        @apply bg-success;
+      }
+    }
+    &.is-fair {
+      @apply accent-warning;
+      &::-webkit-progress-value {
+        @apply bg-warning;
+      }
+      &::-moz-progress-bar {
+        @apply bg-warning;
+      }
+    }
+    &.is-weak {
+      @apply accent-destructive;
+      &::-webkit-progress-value {
+        @apply bg-destructive;
+      }
+      &::-moz-progress-bar {
+        @apply bg-destructive;
+      }
+    }
+    &.is-unknown {
+      @apply accent-muted-foreground;
+    }
+  }
+}
+
+.cpe-dashboard .cpe-update-actions > button {
+  @apply inline-flex h-[32px] min-h-[32px] items-center justify-center py-0 leading-[20px];
+}
+
+.cpe-dashboard {
+  .cpe-bottom-grid :is(.cpe-client, .cpe-interface, .cpe-sms-list button) {
+    @apply h-[calc(4rem+2px)] min-h-[calc(4rem+2px)] shrink-0 py-2;
+  }
+  .cpe-client > div:nth-child(2) {
+    @apply grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2;
+    > strong {
+      @apply col-span-2;
+    }
+    > small {
+      @apply m-0 min-w-0 truncate;
+    }
+  }
+}
+
+.cpe-dashboard {
+  .cpe-bottom-grid
+    :is(
+      .cpe-client strong,
+      .cpe-interface strong,
+      .cpe-sms-row-heading strong
+    ) {
+    @apply text-base;
+  }
+  .cpe-bottom-grid
+    :is(
+      .cpe-client small,
+      .cpe-interface small,
+      .cpe-conversation-details > .cpe-muted,
+      .cpe-sms-row-heading .cpe-muted
+    ) {
+    @apply text-sm;
+  }
+}
+
+.cpe-dashboard .cpe-list :is(.cpe-client-connected, .cpe-interface-status) {
+  @apply px-2 py-1 text-sm leading-5 font-normal;
 }
