@@ -1,0 +1,4 @@
+/* Let Tailscale logs follow the theme font instead of inline monospace. */
+body[data-page="admin-vpn-tailscale"] #tailscale_logs_display div {
+  font-family: var(--font-sans) !important;
+}
