@@ -1422,16 +1422,20 @@ function createWirelessDrawer() {
                 name = (cli && (cli.hostname || cli.ipaddr)) || mac;
               var rx = st.rx && st.rx.rate ? fmtRate(st.rx.rate) : "—",
                 tx = st.tx && st.tx.rate ? fmtRate(st.tx.rate) : "—";
+              var duration =
+                st.connected_time != null ? fmtDur(st.connected_time) : null;
               return [
                 name,
-                (st.signal != null ? st.signal + " dBm" : "—") +
-                  " · ↓" +
-                  rx +
-                  " / ↑" +
-                  tx +
-                  (st.connected_time != null
-                    ? " · " + fmtDur(st.connected_time)
-                    : ""),
+                [
+                  E("div", {}, "↓" + rx + " / ↑" + tx),
+                  E(
+                    "div",
+                    {},
+                    [st.signal != null ? st.signal + " dBm" : "—", duration]
+                      .filter(Boolean)
+                      .join(" · "),
+                  ),
+                ],
               ];
             })
           : [["状态", "暂无已连接设备"]];
