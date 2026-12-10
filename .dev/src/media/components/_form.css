@@ -72,3 +72,11 @@
     }
   }
 }
+
+.cbi-dynlist .add-item > .cbi-button-add {
+  @apply relative text-transparent;
+  &::after {
+    content: "";
+    @apply bg-primary-foreground pointer-events-none absolute top-1/2 left-1/2 size-[8px] -translate-x-1/2 -translate-y-1/2 [clip-path:polygon(40%_0,60%_0,60%_40%,100%_40%,100%_60%,60%_60%,60%_100%,40%_100%,40%_60%,0_60%,0_40%,40%_40%)];
+  }
+}

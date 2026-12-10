@@ -48,3 +48,7 @@ input[type="reset"],
 .cbi-button-remove {
   @apply border-destructive bg-destructive text-destructive-fg hover:bg-destructive-a90;
 }
+
+.cbi-page-actions > button.cbi-button {
+  @apply pt-[calc(0.375rem+1px)] pb-[calc(0.375rem-1px)];
+}
