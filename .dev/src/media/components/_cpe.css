@@ -174,7 +174,7 @@
     @apply flex max-h-64 min-h-0 flex-1 flex-col overflow-y-auto lg:max-h-none;
 
     button {
-      @apply border-border hover:bg-muted focus-visible:outline-ring block w-full shrink-0 cursor-pointer rounded-none border-0 border-b bg-transparent px-2 py-2.5 text-left text-sm last:border-b-0 focus-visible:-outline-offset-2;
+      @apply border-border hover:bg-muted focus-visible:outline-ring block w-full shrink-0 cursor-pointer rounded-none border-0 border-b bg-transparent px-2 py-2.5 text-left text-sm focus-visible:-outline-offset-2;
     }
 
     strong,
@@ -206,7 +206,7 @@
   }
   /* Chat card: fixed header, independently scrolling thread, inset composer. */
   .cpe-sms-dialog {
-    @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto h-[min(44rem,85dvh)] max-h-[calc(100dvh-2rem)] w-[min(38rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border p-0 shadow-sm outline-none focus:outline-none;
+    @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto h-[min(44rem,85dvh)] max-h-[calc(100dvh-2rem)] w-[min(38rem,calc(100vw-2rem))] overflow-hidden rounded-xl border p-0 shadow-sm outline-none focus:outline-none;
     &[open] {
       @apply flex flex-col;
     }
@@ -254,7 +254,7 @@
     @apply flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-5 py-6;
   }
   .cpe-sms-bubble {
-    @apply bg-muted max-w-[88%] self-start rounded-2xl px-4 py-3 text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap;
+    @apply bg-muted max-w-[88%] self-start rounded-lg px-4 py-3 text-base leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap;
     small {
       @apply mb-1 block text-xs;
     }
@@ -265,7 +265,7 @@
   .cpe-sms-reply {
     @apply flex shrink-0 flex-col gap-2 border-0 px-5 pt-2 pb-5;
     .cpe-sms-composer {
-      @apply bg-muted focus-within:border-input flex flex-col gap-2 rounded-3xl border border-transparent p-3;
+      @apply bg-muted focus-within:border-input flex flex-col gap-2 rounded-xl border border-transparent p-3;
     }
     textarea {
       @apply text-foreground m-0 max-h-32 min-h-14 w-full resize-none rounded-none border-0 bg-transparent px-1 py-1 text-base shadow-none focus:border-transparent focus:ring-0 focus:outline-none;
@@ -291,7 +291,7 @@
   }
   .cpe-client,
   .cpe-interface {
-    @apply border-border flex items-center gap-3 border-b py-3.5 last:border-0;
+    @apply border-border flex items-center gap-3 border-b py-3.5;
   }
   .cpe-client > div:nth-child(2),
   .cpe-interface > div {
@@ -394,7 +394,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply text-muted-foreground mt-2 mb-3 flex justify-between pl-12 text-xs tabular-nums;
   }
   .cpe-signal-grid > div {
-    @apply bg-muted-a30 rounded-xl p-3;
+    @apply border-border bg-muted/60 rounded-xl border p-3;
   }
   .cpe-signal-grid .cpe-metric {
     @apply gap-2;
@@ -464,6 +464,9 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-controls select {
     @apply border-input bg-panel-bg text-foreground rounded-lg border px-3 py-2 text-sm;
   }
+  .cpe-chart > svg:focus:not(:focus-visible) {
+    @apply outline-none;
+  }
   .cpe-chart > svg:focus-visible {
     @apply outline-ring rounded-md outline-2 outline-offset-2;
   }
@@ -499,7 +502,7 @@ body:has(.cpe-dashboard) .content-card {
   }
   .cpe-client,
   .cpe-interface {
-    @apply bg-muted-a30 m-0 gap-3 rounded-xl border-0 px-3 py-3;
+    @apply border-border bg-muted/60 m-0 gap-3 rounded-xl border px-3 py-3 transition-colors;
   }
   .cpe-client-icon,
   .cpe-interface-icon {
@@ -524,7 +527,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply gap-2 px-3 pt-1 pb-2;
   }
   .cpe-sms-list button {
-    @apply bg-muted-a30 hover:bg-muted flex items-center gap-3 rounded-xl border-0 px-3 py-3 text-left;
+    @apply border-border bg-muted/60 hover:bg-muted flex items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors;
   }
   .cpe-sms-list .cpe-conversation-icon {
     @apply bg-panel-bg text-muted-foreground inline-flex size-10 shrink-0 items-center justify-center rounded-xl;
@@ -811,7 +814,7 @@ body:has(.cpe-dashboard) .content-card {
       @apply my-0 text-sm;
     }
     .cpe-wireless-network {
-      @apply bg-muted-a30 flex items-center gap-3 rounded-xl px-3 py-3;
+      @apply border-border bg-muted/60 flex items-center gap-3 rounded-xl border px-3 py-3 transition-colors;
     }
     .cpe-wireless-band {
       @apply bg-primary-a10 text-primary inline-flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-medium;
