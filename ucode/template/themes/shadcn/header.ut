@@ -6,7 +6,15 @@
 
 {%
 	import { getuid, getspnam } from 'luci.core';
-	import { lsdir } from 'fs';
+	import { lsdir, stat } from 'fs';
+
+	// Hot-deployed assets must invalidate existing browser caches too.
+	let asset_revisions = ['{# PKG_VERSION #}'];
+	for (let file in [`/www${media}/main.css`, `/www${media}/cpe.css`]) {
+		let info = stat(file);
+		push(asset_revisions, info ? `${info.mtime}-${info.size}` : '0');
+	}
+	const asset_version = join('-', asset_revisions);
 
 	const boardinfo = prefetched_boardinfo ?? (ubus.call('system', 'board') ?? {});
 	const rootsp = !blank_page ? getspnam('root') : null;
@@ -68,8 +76,8 @@
 		{% if (blank_page): %}
 		<link rel="stylesheet" href="{{ media }}/login.css">
 		{% else %}
-		<link rel="stylesheet" href="{{ media }}/main.css?v={# PKG_VERSION #}-sms-eye-muted19-update-font-1" data-luci-shell>
-		<link rel="stylesheet" href="{{ media }}/notifications.css?v={# PKG_VERSION #}-sms-eye-muted19-update-font-1" data-luci-shell>
+		<link rel="stylesheet" href="{{ media }}/main.css?v={{ asset_version }}" data-luci-shell>
+		<link rel="stylesheet" href="{{ media }}/notifications.css?v={{ asset_version }}" data-luci-shell>
 		{% for (let patch in patch_files): %}
 		<link rel="stylesheet" href="{{ media }}/patches/{{ patch }}.css" data-luci-patch="{{ patch }}">
 		{% endfor %}
@@ -93,7 +101,7 @@
 		{% endif %}
 	</head>
 
-	<body class="lang_{{ dispatcher.lang }}" data-page="{{ entityencode(page, true) }}" data-asset-version="{# PKG_VERSION #}-sms-eye-muted19-update-font-1-mirror-style1"{% if (!blank_page): %} data-nav-stamp="{{ entityencode(join(':', [dispatcher.lang, ctx?.authuser ?? '', ctx?.authsession ?? '']), true) }}:{# PKG_VERSION #}"{% endif %}{% if (length(patch_all)): %} data-patches="{{ entityencode(join(' ', patch_all), true) }}"{% endif %}>
+	<body class="lang_{{ dispatcher.lang }}" data-page="{{ entityencode(page, true) }}" data-asset-version="{{ asset_version }}"{% if (!blank_page): %} data-nav-stamp="{{ entityencode(join(':', [dispatcher.lang, ctx?.authuser ?? '', ctx?.authsession ?? '']), true) }}:{# PKG_VERSION #}"{% endif %}{% if (length(patch_all)): %} data-patches="{{ entityencode(join(' ', patch_all), true) }}"{% endif %}>
 		{% if (!blank_page): %}
 
 		<div
