@@ -1548,8 +1548,14 @@ return view.extend({
       cpuPercent = null;
 
     function createLiveSpeed() {
+      var rangeKey = "shadcn.cpe.trafficRange",
+        rangeLabels = { "1m": "1 分钟", "3m": "3 分钟", "15m": "15 分钟" };
       var range = "1m",
         rangeTransition = null;
+      try {
+        var savedRange = localStorage.getItem(rangeKey);
+        if (Object.hasOwn(rangeLabels, savedRange)) range = savedRange;
+      } catch (_) {}
       function liveViewport(points, now, right) {
         return chartViewport(
           points,
@@ -1561,7 +1567,7 @@ return view.extend({
 
       var rxM = metric("↓ 下载", "—", "Mbps"),
         txM = metric("↑ 上传", "—", "Mbps"),
-        ifM = metric("监测接口", "—", "最近 1 分钟");
+        ifM = metric("监测接口", "—", "最近 " + rangeLabels[range]);
       var rxVal = rxM.querySelector("strong"),
         txVal = txM.querySelector("strong"),
         ifaceVal = ifM.querySelector("strong");
@@ -1796,11 +1802,7 @@ return view.extend({
         role: "group",
         "aria-label": "流量时间范围",
       });
-      [
-        ["1m", "1 分钟"],
-        ["3m", "3 分钟"],
-        ["15m", "15 分钟"],
-      ].forEach(function (entry) {
+      Object.entries(rangeLabels).forEach(function (entry) {
         var button = E(
           "button",
           {
@@ -1814,16 +1816,14 @@ return view.extend({
                   reveal: true,
                 };
               range = entry[0];
+              try {
+                localStorage.setItem(rangeKey, range);
+              } catch (_) {}
               Array.from(rangeTabs.children).forEach(function (b) {
                 b.setAttribute("aria-pressed", String(b === button));
               });
               ifM.querySelector("small").textContent =
-                "最近 " +
-                (range === "1m"
-                  ? "1 分钟"
-                  : range === "3m"
-                    ? "3 分钟"
-                    : "15 分钟");
+                "最近 " + rangeLabels[range];
               hideTooltip();
             },
           },
