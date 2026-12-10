@@ -111,9 +111,25 @@ function create() {
       return;
     }
     var scroll = body.scrollTop;
+    var groups = [];
+    rows(current.cell).forEach(function (item) {
+      var group = groups[groups.length - 1];
+      if (!group || group.extra !== item.extra) {
+        group = { extra: item.extra, items: [] };
+        groups.push(group);
+      }
+      group.items.push({ label: item.label, value: item.value, extra: "" });
+    });
     body.replaceChildren(
       section("SIM 信息", rows(current.sim)),
-      section("网络信息", rows(current.cell)),
+      ...(groups.length
+        ? groups.map(function (group) {
+            return section(
+              "网络信息" + (group.extra ? " · " + group.extra : ""),
+              group.items,
+            );
+          })
+        : [section("网络信息", [])]),
     );
     body.scrollTop = scroll;
   }
