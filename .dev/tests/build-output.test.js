@@ -73,9 +73,10 @@ test("production assets stay within raw-transfer budgets", () => {
   // 18 KiB: bounded dependency prewarm adds 2,035 B raw / 778 B gzip,
   // with a two-request limit, retry/timeout handling and data-saver gates.
   assert.ok(router <= 18_432, `router-shadcn.js ${router} B exceeds 18 KiB`);
+  // Dashboard monitoring adds a shared-sample listener (+748 B raw).
   assert.ok(
-    sidebar <= 12_500,
-    `sidebar-shadcn.js ${sidebar} B exceeds 12.5 KB`,
+    sidebar <= 13_250,
+    `sidebar-shadcn.js ${sidebar} B exceeds 13.25 KB`,
   );
   assert.ok(
     // Includes the scoped mobile update-table layout (+506 B) and custom select enhancer.

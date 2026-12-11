@@ -123,9 +123,11 @@ function fixture(currentReply) {
       `
     var root={isConnected:false}, selected="m0", generation=0, rtHistory=[],
       rtBusy=false, chartHover=null, displayMax=125000;
+    var monitor;
+    function publishMonitor(values) { monitor=values; }
     ${component}
     var api=createLiveSpeed();
-    return {api,root,history:()=>rtHistory,select:(id)=>{selected=id;generation++;rtHistory=[];api.reset();}};
+    return {api,root,history:()=>rtHistory,monitor:()=>monitor,select:(id)=>{selected=id;generation++;rtHistory=[];api.reset();}};
   `,
   )(rpc, E, document, window, metric, card, storage, Clock);
   return {
@@ -160,6 +162,7 @@ test("the actual live component draws from the left boundary after detached rend
   assert(Number(f.path().match(/^M(-?[0-9.]+)/)[1]) <= 0);
   assert.equal(f.nodes.find((n) => n.tag === "svg").style.overflow, "hidden");
   assert(!f.path().includes("NaN"));
+  assert.deepEqual(f.monitor(), { rxRate: 100, txRate: 200 });
   assert.equal(f.timers.size, 1);
   f.api.start();
   assert.equal(f.timers.size, 1);

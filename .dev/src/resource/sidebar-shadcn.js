@@ -390,6 +390,7 @@ return baseclass.extend({
       ["txs", "上传速度"],
     ];
     const cells = {};
+    const labels = {};
     items.forEach(([key, label]) => {
       const wrap = document.createElement("div");
       wrap.className = "sidebar-stats-item";
@@ -402,6 +403,7 @@ return baseclass.extend({
       wrap.append(lbl, val);
       full.appendChild(wrap);
       cells[key] = val;
+      labels[key] = lbl;
     });
 
     const mini = document.createElement("div");
@@ -468,11 +470,9 @@ return baseclass.extend({
       }
     };
 
-    const fmtBytes = (b, iec) => {
-      const base = iec ? 1024 : 1000;
-      const units = iec
-        ? ["B", "KiB", "MiB", "GiB", "TiB"]
-        : ["B", "kB", "MB", "GB", "TB"];
+    const fmtBytes = (b) => {
+      const base = 1000;
+      const units = ["B", "kB", "MB", "GB", "TB"];
       let n = Number(b) || 0,
         i = 0;
       while (n >= base && i < units.length - 1) {
@@ -482,7 +482,36 @@ return baseclass.extend({
       return n.toFixed(i ? 1 : 0) + " " + units[i];
     };
 
-    const fmtRate = (bps) => fmtBytes(bps, false) + "/s";
+    const fmtRate = (bps) => fmtBytes(bps) + "/s";
+    const fmtMemory = (used) =>
+      used == null ? "—" : (used / 1e6).toFixed(1) + " MB";
+
+    const onDashboard = () => document.querySelector(".cpe-dashboard") !== null;
+    const dashboardMonitor = (event) => {
+      if (!box.isConnected) return;
+      const { connections, memoryUsed, today, rxRate, txRate } = event.detail;
+      cells.conns.textContent =
+        connections == null ? "—" : connections.toLocaleString("zh-CN");
+      cells.mem.textContent = fmtMemory(memoryUsed);
+      labels.rx.textContent = "今日下载";
+      labels.tx.textContent = "今日上传";
+      cells.rx.textContent = mCells.rx.tot.textContent = today?.rx ?? "—";
+      cells.tx.textContent = mCells.tx.tot.textContent = today?.tx ?? "—";
+      [
+        ["rx", rxRate],
+        ["tx", txRate],
+      ].forEach(([key, rate]) => {
+        if (rate == null) {
+          mCells[key].num.textContent = cells[key + "s"].textContent = "—";
+          mCells[key].unit.textContent = "";
+        }
+      });
+      applyRate(
+        rxRate == null ? null : fmtRate(rxRate),
+        txRate == null ? null : fmtRate(txRate),
+      );
+    };
+    document.addEventListener("shadcn-dashboard-monitor", dashboardMonitor);
 
     let prev = null,
       busy = false;
@@ -505,6 +534,10 @@ return baseclass.extend({
     }
 
     const poll = () => {
+      if (onDashboard()) {
+        prev = null;
+        return;
+      }
       if (busy || document.hidden || !box.isConnected) {
         return;
       }
@@ -515,73 +548,83 @@ return baseclass.extend({
         callFileRead("/proc/sys/net/netfilter/nf_conntrack_count").catch(
           () => null,
         ),
-      ]).then(([sys, devs, conns]) => {
-        if (conns && conns.data != null) {
-          const c = String(conns.data).trim();
-          if (/^\d+$/.test(c)) cells.conns.textContent = c;
-        }
-        if (sys && sys.memory && sys.memory.total) {
-          const avail =
-            sys.memory.available != null
-              ? sys.memory.available
-              : sys.memory.free || 0;
-          cells.mem.textContent = fmtBytes(
-            Math.max(0, sys.memory.total - avail),
-            true,
-          );
-        }
-        if (devs && typeof devs === "object") {
-          const list = Object.keys(devs).map((k) => ({
-            name: k,
-            dev: devs[k],
-          }));
-          const pick =
-            list.find((x) => x.name === "wwan0" && x.dev && x.dev.up) ||
-            list.find(
-              (x) =>
-                x.dev &&
-                x.dev.up &&
-                !/^(lo|br-lan|lan)$/.test(x.name) &&
-                (x.dev.statistics || x.dev.stats) &&
-                ((x.dev.statistics || x.dev.stats).rx_bytes > 0 ||
-                  (x.dev.statistics || x.dev.stats).tx_bytes > 0),
-            );
-          const st = pick && pick.dev && (pick.dev.statistics || pick.dev.stats);
-          if (st) {
-            const now = Date.now();
-            const rxTxt = fmtBytes(st.rx_bytes, false);
-            const txTxt = fmtBytes(st.tx_bytes, false);
-            cells.rx.textContent = rxTxt;
-            cells.tx.textContent = txTxt;
-            mCells.rx.tot.textContent = rxTxt;
-            mCells.tx.tot.textContent = txTxt;
-            if (prev && prev.name === pick.name && now > prev.t) {
-              const dt = (now - prev.t) / 1000;
-              if (dt >= 0.25) {
-                applyRate(
-                  fmtRate(Math.max(0, st.rx_bytes - prev.rx) / dt),
-                  fmtRate(Math.max(0, st.tx_bytes - prev.tx) / dt),
-                );
-              }
-            }
-            prev = { name: pick.name, rx: st.rx_bytes, tx: st.tx_bytes, t: now };
+      ])
+        .then(([sys, devs, conns]) => {
+          if (onDashboard() || !box.isConnected) return;
+          labels.rx.textContent = "下载";
+          labels.tx.textContent = "上传";
+          if (conns && conns.data != null) {
+            const c = String(conns.data).trim();
+            if (/^\d+$/.test(c)) cells.conns.textContent = c;
           }
-        }
-        writeSaved({
-          conns: cells.conns.textContent,
-          mem: cells.mem.textContent,
-          rxTxt: cells.rx.textContent,
-          txTxt: cells.tx.textContent,
-          rxR: cells.rxs.textContent,
-          txR: cells.txs.textContent,
-          name: prev && prev.name,
-          rx: prev && prev.rx,
-          tx: prev && prev.tx,
-          t: prev && prev.t,
+          if (sys && sys.memory && sys.memory.total) {
+            const avail =
+              sys.memory.available != null
+                ? sys.memory.available
+                : sys.memory.free || 0;
+            cells.mem.textContent = fmtMemory(
+              Math.max(0, sys.memory.total - avail),
+            );
+          }
+          if (devs && typeof devs === "object") {
+            const list = Object.keys(devs).map((k) => ({
+              name: k,
+              dev: devs[k],
+            }));
+            const pick =
+              list.find((x) => x.name === "wwan0" && x.dev && x.dev.up) ||
+              list.find(
+                (x) =>
+                  x.dev &&
+                  x.dev.up &&
+                  !/^(lo|br-lan|lan)$/.test(x.name) &&
+                  (x.dev.statistics || x.dev.stats) &&
+                  ((x.dev.statistics || x.dev.stats).rx_bytes > 0 ||
+                    (x.dev.statistics || x.dev.stats).tx_bytes > 0),
+              );
+            const st =
+              pick && pick.dev && (pick.dev.statistics || pick.dev.stats);
+            if (st) {
+              const now = Date.now();
+              const rxTxt = fmtBytes(st.rx_bytes);
+              const txTxt = fmtBytes(st.tx_bytes);
+              cells.rx.textContent = rxTxt;
+              cells.tx.textContent = txTxt;
+              mCells.rx.tot.textContent = rxTxt;
+              mCells.tx.tot.textContent = txTxt;
+              if (prev && prev.name === pick.name && now > prev.t) {
+                const dt = (now - prev.t) / 1000;
+                if (dt >= 0.25) {
+                  applyRate(
+                    fmtRate(Math.max(0, st.rx_bytes - prev.rx) / dt),
+                    fmtRate(Math.max(0, st.tx_bytes - prev.tx) / dt),
+                  );
+                }
+              }
+              prev = {
+                name: pick.name,
+                rx: st.rx_bytes,
+                tx: st.tx_bytes,
+                t: now,
+              };
+            }
+          }
+          writeSaved({
+            conns: cells.conns.textContent,
+            mem: cells.mem.textContent,
+            rxTxt: cells.rx.textContent,
+            txTxt: cells.tx.textContent,
+            rxR: cells.rxs.textContent,
+            txR: cells.txs.textContent,
+            name: prev && prev.name,
+            rx: prev && prev.rx,
+            tx: prev && prev.tx,
+            t: prev && prev.t,
+          });
+        })
+        .finally(() => {
+          busy = false;
         });
-      }).finally(() => {
-        busy = false;
-      });
     };
 
     const delay =

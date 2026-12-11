@@ -2486,6 +2486,7 @@ return view.extend({
             } catch (e) {}
             rxVal.textContent = ((rx * 8) / 1e6).toFixed(2);
             txVal.textContent = ((tx * 8) / 1e6).toFixed(2);
+            publishMonitor({ rxRate: rx, txRate: tx });
           })
           .finally(function () {
             if (rtBusy === ticket + 1) rtBusy = false;
@@ -2622,6 +2623,15 @@ return view.extend({
         );
       }),
     );
+    var monitor = {};
+    function publishMonitor(values) {
+      Object.assign(monitor, values);
+      if (root.isConnected)
+        document.dispatchEvent(
+          new CustomEvent("shadcn-dashboard-monitor", { detail: monitor }),
+        );
+    }
+
     select.addEventListener("change", function () {
       selected = select.value;
       cellularDrawer.reset(select.options[select.selectedIndex].textContent);
@@ -2630,6 +2640,7 @@ return view.extend({
       chartHover = null;
       previous = null;
       generation++;
+      publishMonitor({ rxRate: null, txRate: null, today: null });
       refresh();
     });
     var sms = smsPreview();
@@ -3146,12 +3157,23 @@ return view.extend({
         wifi,
       ]);
       var memory = sys.memory || {},
-        mem = memory.total
-          ? 100 *
-            (1 -
-              (memory.available != null ? memory.available : memory.free) /
-                memory.total)
-          : null;
+        memoryUsed = memory.total
+          ? Math.max(0, memory.total - (memory.available ?? memory.free ?? 0))
+          : null,
+        mem = memoryUsed == null ? null : (100 * memoryUsed) / memory.total;
+      if (loaded) {
+        var today =
+          t && t.config && t.config.enabled && !t.stale ? t.today : null;
+        publishMonitor({
+          connections: connectionCount,
+          memoryUsed: memoryUsed,
+          today: today
+            ? { rx: bytes(today.rx || 0), tx: bytes(today.tx || 0) }
+            : null,
+          ...(!liveSpeed.paused() && rx != null ? { rxRate: rx } : {}),
+          ...(!liveSpeed.paused() && tx != null ? { txRate: tx } : {}),
+        });
+      }
       var stats = E("div", { class: "cpe-summary" }, [
         metric(
           "CPU / 内存占用",
