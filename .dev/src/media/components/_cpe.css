@@ -175,6 +175,10 @@
     scrollbar-width: thin;
     scrollbar-color: var(--foreground-a30) transparent;
 
+    &:focus {
+      @apply outline-none;
+    }
+
     &::-webkit-scrollbar {
       width: 6px;
     }
@@ -1020,8 +1024,12 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-interface-trigger .cpe-interface-label {
     @apply min-w-0 flex-1;
   }
-  .cpe-interface-drawer dd {
-    @apply [overflow-wrap:anywhere];
+  .cpe-interface-drawer {
+    @apply max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0 max-md:shadow-none;
+
+    dd {
+      @apply [overflow-wrap:anywhere];
+    }
   }
   .cpe-interface-drawer .cpe-cellular-body > a {
     @apply mt-4 inline-flex no-underline!;
