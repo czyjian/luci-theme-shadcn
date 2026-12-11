@@ -184,7 +184,7 @@
       background-color: var(--foreground-a30);
     }
 
-    button {
+    .cpe-sms-row > button {
       @apply border-border hover:bg-muted focus-visible:outline-ring block w-full shrink-0 cursor-pointer rounded-none border-0 border-b bg-transparent px-2 py-2.5 text-left text-sm focus-visible:-outline-offset-2;
     }
 
@@ -563,30 +563,40 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-sms-list {
     @apply gap-2 px-3 pt-1 pb-2;
   }
-  .cpe-sms-list button {
-    @apply border-border bg-muted/60 hover:bg-muted flex items-center gap-3 rounded-xl border px-3 py-3 text-left transition-colors;
+  .cpe-sms-list .cpe-sms-row > button {
+    @apply border-border bg-muted/60 hover:bg-muted flex items-center gap-3 rounded-xl border px-3 py-3 text-left transition-[transform,background-color,border-color,color] motion-reduce:transition-none;
   }
   .cpe-sms-list .cpe-conversation-icon {
     @apply bg-panel-bg text-muted-foreground inline-flex size-10 shrink-0 items-center justify-center rounded-xl;
   }
   .cpe-sms-row {
     @apply relative shrink-0 overflow-hidden rounded-xl;
+    --sms-swipe-width: 5.5rem;
+    --sms-swipe-reveal: 0px;
 
     > button {
-      @apply relative touch-pan-y transition-transform motion-reduce:transition-none;
+      @apply relative touch-pan-y select-none;
+      transform: translateX(calc(-1 * var(--sms-swipe-reveal)));
     }
-    &.is-open > button {
-      transform: translateX(-5.5rem);
+    &.is-open {
+      --sms-swipe-reveal: var(--sms-swipe-width);
+    }
+    &.is-dragging > :is(button, .cpe-sms-row-actions) {
+      @apply transition-none;
     }
   }
   .cpe-sms-list .cpe-sms-row-actions {
-    @apply absolute inset-y-0 right-0 flex w-[5.5rem] items-center justify-end gap-1;
+    @apply absolute inset-y-0 right-0 flex items-center justify-end gap-1 transition-[clip-path] motion-reduce:transition-none;
+    width: var(--sms-swipe-width);
+    clip-path: inset(
+      0 0 0 calc(var(--sms-swipe-width) - var(--sms-swipe-reveal))
+    );
 
     &[inert] {
-      @apply invisible;
+      @apply pointer-events-none;
     }
     > button {
-      @apply bg-panel-bg hover:bg-muted flex size-10 items-center justify-center p-0;
+      @apply border-border bg-panel-bg hover:bg-muted m-0 flex size-10 min-h-0 shrink-0 items-center justify-center rounded-lg border p-0;
     }
     > .cbi-button-remove {
       @apply border-destructive bg-destructive text-destructive-fg hover:bg-destructive-a90;
@@ -1144,7 +1154,7 @@ body:has(.cpe-dashboard) .content-card {
 }
 
 .cpe-dashboard {
-  .cpe-bottom-grid :is(.cpe-client, .cpe-interface, .cpe-sms-list button) {
+  .cpe-bottom-grid :is(.cpe-client, .cpe-interface, .cpe-sms-row > button) {
     @apply h-[calc(4rem+2px)] min-h-[calc(4rem+2px)] shrink-0 py-2;
   }
   .cpe-client > div:nth-child(2) {

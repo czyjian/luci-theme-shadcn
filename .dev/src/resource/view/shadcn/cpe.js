@@ -1187,20 +1187,50 @@ function smsPreview() {
     button.addEventListener("pointerdown", function (event) {
       if (!event.isPrimary || event.button !== 0) return;
       swallowClick = false;
-      start = [event.clientX, event.clientY];
+      start = {
+        id: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+        open: actionSender === sender,
+        width: actions.offsetWidth,
+      };
     });
-    button.addEventListener("pointercancel", function () {
+    button.addEventListener("pointermove", function (event) {
+      if (!start || event.pointerId !== start.id) return;
+      var dx = event.clientX - start.x;
+      var dy = event.clientY - start.y;
+      if (!swallowClick) {
+        if (Math.abs(dy) > 6 && Math.abs(dy) >= Math.abs(dx)) {
+          start = null;
+          return;
+        }
+        if (Math.abs(dx) <= 6) return;
+        swallowClick = true;
+        button.setPointerCapture(event.pointerId);
+        row.classList.add("is-dragging");
+      }
+      start.reveal = Math.max(
+        0,
+        Math.min(start.width, (start.open ? start.width : 0) - dx),
+      );
+      row.style.setProperty("--sms-swipe-reveal", start.reveal + "px");
+    });
+    function finishSwipe(event) {
+      if (!start || event.pointerId !== start.id) return;
+      var swipe = start;
       start = null;
-    });
-    button.addEventListener("pointerup", function (event) {
-      if (!start) return;
-      var dx = event.clientX - start[0];
-      var dy = event.clientY - start[1];
-      start = null;
-      if (Math.abs(dx) < 32 || Math.abs(dx) <= Math.abs(dy)) return;
-      swallowClick = true;
-      show(dx < 0);
-    });
+      if (swipe.reveal == null) return;
+      row.classList.remove("is-dragging");
+      row.style.removeProperty("--sms-swipe-reveal");
+      show(
+        event.type === "pointerup"
+          ? swipe.reveal >= swipe.width / 2
+          : swipe.open,
+      );
+    }
+    button.addEventListener("pointerup", finishSwipe);
+    button.addEventListener("pointercancel", finishSwipe);
+    button.addEventListener("lostpointercapture", finishSwipe);
     button.addEventListener("keydown", function (event) {
       if (!["ArrowLeft", "ArrowRight", "Escape"].includes(event.key)) return;
       event.preventDefault();
@@ -1768,7 +1798,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2-sms-swipe-1",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2-sms-swipe-3",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
