@@ -496,19 +496,6 @@ var markSmsRead = rpc.declare({
   reject: true,
 });
 
-var sendSms = rpc.declare({
-  object: "qmodem.sms",
-  method: "send",
-  params: [
-    "modem_id",
-    "recipient",
-    "content",
-    "conversation_contact",
-    "country_code",
-  ],
-  reject: true,
-});
-
 // Share canonical contacts and both message directions with the SMS page.
 function previewMessages(result) {
   function time(message) {
@@ -552,6 +539,12 @@ function smsPreview() {
   var marking = new Set();
   var contactNotes = Object.create(null);
   var SMS_VISIBLE_KEY = "shadcn-cpe-sms-visible";
+  var previewLimit = 4;
+  var expanded = false;
+  var actionSender = null;
+  var deleting = false;
+  var archived = new Set();
+  var archiveKey = "shadcn-cpe-sms-archive:";
   var modemId = null,
     activeSender = null,
     pending = false,
@@ -665,6 +658,17 @@ function smsPreview() {
       : "短信会话";
   }
   var thread = E("div", { class: "cpe-sms-thread" });
+  var recipientInput = E("input", {
+    id: "cpe-sms-recipient",
+    type: "tel",
+    class: "cbi-input-text",
+    autocomplete: "tel",
+    placeholder: "输入收件人号码",
+  });
+  var recipientField = E("div", { class: "cpe-sms-recipient-field" }, [
+    E("label", { for: recipientInput.id }, "收件人号码"),
+    recipientInput,
+  ]);
   var replyInput = E("textarea", {
     rows: "2",
     placeholder: "输入短信内容…",
@@ -748,7 +752,35 @@ function smsPreview() {
       thread.replaceChildren();
     }
   });
-  var list = E("div", { class: "cpe-sms-list" });
+  var list = E("div", {
+    id: "cpe-sms-conversations",
+    class: "cpe-sms-list",
+    style: "max-height:none",
+    tabindex: "0",
+    "aria-label": "短信会话列表",
+  });
+  function sizeConversationList() {
+    var last = list.children[previewLimit - 1];
+    if (
+      expanded ||
+      list.children.length <= previewLimit ||
+      !last.offsetHeight
+    ) {
+      list.style.maxHeight = "none";
+      return;
+    }
+    var padding = getComputedStyle(list);
+    var height =
+      last.offsetTop - list.firstElementChild.offsetTop + last.offsetHeight;
+    list.style.maxHeight =
+      Math.ceil(
+        height +
+          parseFloat(padding.paddingTop) +
+          parseFloat(padding.paddingBottom),
+      ) + "px";
+  }
+  var listResize = new ResizeObserver(sizeConversationList);
+  listResize.observe(list);
   var eye = E("img", { width: 16, height: 16, alt: "" });
   var eyeMask = E("span", { class: "cpe-sms-eye", "aria-hidden": "true" });
   var toggle = E(
@@ -766,7 +798,50 @@ function smsPreview() {
     },
     [eyeMask, eye],
   );
-  preview.querySelector(".cpe-card-heading").appendChild(toggle);
+  var compose = E(
+    "button",
+    {
+      type: "button",
+      class: "topbar-icon-btn",
+      title: "发送短信",
+      "aria-label": "发送短信",
+      click: function () {
+        if (!modemId || sending) return;
+        activeSender = null;
+        title.textContent = "发送短信";
+        numberLabel.textContent = "";
+        noteEditor.hidden = true;
+        editNote.hidden = true;
+        editNote.style.display = "none";
+        recipientInput.value = "";
+        replyInput.value = "";
+        replyStatus.textContent = "";
+        dialog.classList.add("is-composing");
+        thread.replaceChildren(recipientField);
+        dialog.showModal();
+        dialog.focus({ preventScroll: true });
+      },
+    },
+    icon("edit"),
+  );
+  var expandButton = E("button", {
+    type: "button",
+    class: "topbar-icon-btn",
+    "aria-controls": list.id,
+    click: function () {
+      expanded = !expanded;
+      render();
+    },
+  });
+  preview
+    .querySelector(".cpe-card-heading")
+    .append(
+      E("div", { class: "flex items-center gap-1" }, [
+        compose,
+        expandButton,
+        toggle,
+      ]),
+    );
   preview.appendChild(list);
 
   function address(message) {
@@ -848,8 +923,14 @@ function smsPreview() {
   function submitReply() {
     if (sending) return;
     var content = replyInput.value.trim();
-    var targetSender = activeSender;
+    var newConversation = activeSender === null;
+    var targetSender = activeSender || recipientInput.value.trim();
     var targetModem = modemId;
+    if (newConversation && !targetSender) {
+      replyStatus.textContent = "请输入收件人号码";
+      recipientInput.focus();
+      return;
+    }
     if (!content) {
       replyStatus.textContent = "请输入回复内容";
       replyInput.focus();
@@ -857,12 +938,32 @@ function smsPreview() {
     }
     if (!targetSender || !targetModem) return;
     sending = true;
+    recipientInput.disabled = true;
     replyInput.disabled = true;
     replyButton.disabled = true;
     replyButton.textContent = "…";
     replyButton.setAttribute("aria-label", "正在发送短信");
     replyStatus.textContent = "正在发送…";
-    sendSms(targetModem, targetSender, content, targetSender, "")
+    var recipient;
+    Promise.all([
+      smsService.getCountryCode(targetModem),
+      smsService.getNumberContext(targetModem),
+    ])
+      .then(function ([code, country]) {
+        recipient = smsService.resolveRecipient(
+          targetSender,
+          code,
+          country,
+          !code,
+        );
+        return smsService.sendSms(
+          targetModem,
+          recipient,
+          content,
+          undefined,
+          newConversation ? undefined : targetSender,
+        );
+      })
       .then(function (result) {
         if (!result || result.status !== "success") {
           throw new Error(
@@ -871,34 +972,60 @@ function smsPreview() {
         }
         pending = false;
         if (modemId === targetModem) {
+          if (!newConversation && recipient !== targetSender) {
+            messages.forEach(function (message) {
+              if (address(message) === targetSender)
+                message.preview_contact = recipient;
+            });
+          }
           messages.unshift({
             type: "sent",
-            recipient: targetSender,
-            conversation_contact: targetSender,
+            recipient: recipient,
+            preview_contact: recipient,
             content: content,
             timestamp: Math.floor(Date.now() / 1000),
           });
           render();
         }
-        if (dialog.open && activeSender === targetSender) {
+        if (
+          dialog.open &&
+          modemId === targetModem &&
+          newConversation &&
+          activeSender === null
+        ) {
+          openConversation(recipient);
+          replyStatus.textContent = "已发送";
+        } else if (
+          dialog.open &&
+          modemId === targetModem &&
+          activeSender === targetSender
+        ) {
+          activeSender = recipient;
+          updateTitle();
           replyInput.value = "";
           replyStatus.textContent = "已发送";
-          renderThread(targetSender, true);
+          renderThread(recipient, true);
         }
       })
       .catch(function (err) {
-        if (dialog.open && activeSender === targetSender) {
+        if (
+          dialog.open &&
+          modemId === targetModem &&
+          (activeSender === targetSender ||
+            (newConversation && activeSender === null))
+        ) {
           replyStatus.textContent =
             "发送失败：" + ((err && err.message) || "未知错误");
         }
       })
       .finally(function () {
         sending = false;
+        recipientInput.disabled = false;
         replyInput.disabled = false;
         replyButton.disabled = false;
         replyButton.replaceChildren(icon("arrowUp"));
         replyButton.setAttribute("aria-label", "发送短信");
-        if (dialog.open && activeSender === targetSender && !replyInput.value)
+        if (dialog.open && activeSender === recipient && !replyInput.value)
           replyInput.focus();
       });
   }
@@ -941,6 +1068,7 @@ function smsPreview() {
   }
 
   function openConversation(sender) {
+    dialog.classList.remove("is-composing");
     activeSender = sender;
     updateTitle();
     noteEditor.hidden = true;
@@ -950,14 +1078,148 @@ function smsPreview() {
     replyInput.value = "";
     replyStatus.textContent = "";
     renderThread(sender, true);
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     dialog.focus({ preventScroll: true });
     thread.scrollTop = thread.scrollHeight;
     markConversationRead(sender);
   }
 
   var state = "正在读取短信…";
+  function archiveConversation(sender) {
+    archived.add(sender);
+    try {
+      localStorage.setItem(
+        archiveKey + modemId,
+        JSON.stringify(Array.from(archived)),
+      );
+    } catch {}
+    actionSender = null;
+    render();
+  }
+
+  async function deleteConversation(sender) {
+    if (
+      deleting ||
+      sending ||
+      !modemId ||
+      !window.confirm("删除此会话的所有短信？蜂窝短信页面也会同步删除。")
+    )
+      return;
+    var id = modemId;
+    deleting = true;
+    pending = false;
+    try {
+      var conversation = await smsService.getConversation(id, sender);
+      var ids = Array.from(
+        new Set(
+          conversation.messages
+            .flatMap(function (message) {
+              return message.part_ids && message.part_ids.length
+                ? message.part_ids
+                : [message.id];
+            })
+            .filter(function (messageId) {
+              return messageId != null;
+            }),
+        ),
+      );
+      if (ids.length) {
+        var result = await smsService.deleteSms(id, null, ids);
+        if (!result.success)
+          throw new Error("部分短信可能未删除，列表将重新同步。");
+      }
+    } catch (err) {
+      window.alert("删除失败：" + err.message);
+    } finally {
+      deleting = false;
+      actionSender = null;
+      refresh(modemId);
+    }
+  }
+
+  function swipeConversation(sender, button) {
+    var start;
+    var swallowClick = false;
+    var actions = E("div", { class: "cpe-sms-row-actions" }, [
+      E(
+        "button",
+        {
+          type: "button",
+          title: "归档",
+          "aria-label": "归档会话",
+          click: function () {
+            archiveConversation(sender);
+          },
+        },
+        icon("archive"),
+      ),
+      E(
+        "button",
+        {
+          type: "button",
+          class: "cbi-button-remove",
+          title: "删除",
+          "aria-label": "删除会话",
+          click: function () {
+            deleteConversation(sender);
+          },
+        },
+        icon("trash"),
+      ),
+    ]);
+    var row = E("div", { class: "cpe-sms-row" }, [actions, button]);
+    function show(open) {
+      var previous = list.querySelector(".cpe-sms-row.is-open");
+      if (previous && previous !== row) {
+        previous.classList.remove("is-open");
+        previous.firstElementChild.inert = true;
+        previous.lastElementChild.setAttribute("aria-expanded", "false");
+      }
+      actionSender = open ? sender : null;
+      row.classList.toggle("is-open", open);
+      actions.inert = !open;
+      button.setAttribute("aria-expanded", String(open));
+    }
+    var open = actionSender === sender;
+    row.classList.toggle("is-open", open);
+    actions.inert = !open;
+    button.setAttribute("aria-expanded", String(open));
+    button.addEventListener("pointerdown", function (event) {
+      if (!event.isPrimary || event.button !== 0) return;
+      swallowClick = false;
+      start = [event.clientX, event.clientY];
+    });
+    button.addEventListener("pointercancel", function () {
+      start = null;
+    });
+    button.addEventListener("pointerup", function (event) {
+      if (!start) return;
+      var dx = event.clientX - start[0];
+      var dy = event.clientY - start[1];
+      start = null;
+      if (Math.abs(dx) < 32 || Math.abs(dx) <= Math.abs(dy)) return;
+      swallowClick = true;
+      show(dx < 0);
+    });
+    button.addEventListener("keydown", function (event) {
+      if (!["ArrowLeft", "ArrowRight", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      show(event.key === "ArrowLeft");
+      if (event.key === "ArrowLeft") actions.firstElementChild.focus();
+    });
+    button.addEventListener("click", function (event) {
+      if (swallowClick && event.detail !== 0) {
+        swallowClick = false;
+        return;
+      }
+      if (actionSender === sender) show(false);
+      else openConversation(sender);
+    });
+    return row;
+  }
+
   function render() {
+    compose.disabled = !modemId;
     var label = visible ? "隐藏短信内容" : "显示短信内容";
     toggle.setAttribute("aria-label", label);
     toggle.setAttribute("aria-pressed", String(visible));
@@ -970,6 +1232,7 @@ function smsPreview() {
     var unreadTotal = 0;
     messages.forEach(function (message) {
       var contact = address(message);
+      if (archived.has(contact)) return;
       if (contact && !latestBySender.has(contact))
         latestBySender.set(contact, message);
       if (
@@ -984,10 +1247,18 @@ function smsPreview() {
     unreadBadge.hidden = !!state;
     unreadBadge.textContent = unreadTotal ? "未读 " + unreadTotal : "全部已读";
     var incoming = Array.from(latestBySender.values());
+    expandButton.disabled = incoming.length <= previewLimit;
+    if (expandButton.disabled) expanded = false;
+    var expandLabel = expanded ? "收起短信会话" : "展开全部短信会话";
+    expandButton.title = expandLabel;
+    expandButton.setAttribute("aria-label", expandLabel);
+    expandButton.setAttribute("aria-expanded", String(expanded));
+    expandButton.replaceChildren(icon(expanded ? "chevronUp" : "chevronDown"));
     if (!incoming.length) {
       list.replaceChildren(
         E("p", { class: "cpe-muted cpe-sms-empty" }, state || "暂无短信会话"),
       );
+      sizeConversationList();
       return;
     }
     list.replaceChildren(
@@ -1027,30 +1298,31 @@ function smsPreview() {
           details.push(
             E("span", { class: "cpe-muted" }, String(message.content || "")),
           );
-        return E(
-          "button",
-          {
-            type: "button",
-            click: function () {
-              openConversation(sender);
+        return swipeConversation(
+          sender,
+          E(
+            "button",
+            {
+              type: "button",
             },
-          },
-          [
-            E(
-              "span",
-              { class: "cpe-conversation-icon", "aria-hidden": "true" },
-              icon("sms"),
-            ),
-            E("div", { class: "cpe-conversation-details" }, details),
-            E(
-              "span",
-              { class: "cpe-conversation-chevron", "aria-hidden": "true" },
-              "›",
-            ),
-          ],
+            [
+              E(
+                "span",
+                { class: "cpe-conversation-icon", "aria-hidden": "true" },
+                icon("sms"),
+              ),
+              E("div", { class: "cpe-conversation-details" }, details),
+              E(
+                "span",
+                { class: "cpe-conversation-chevron", "aria-hidden": "true" },
+                "›",
+              ),
+            ],
+          ),
         );
       }),
     );
+    sizeConversationList();
   }
 
   safe(listContactNotes()).then(function (result) {
@@ -1059,52 +1331,55 @@ function smsPreview() {
     if (activeSender) updateTitle();
   });
   render();
-  return {
-    card: preview,
-    dialog: dialog,
-    refresh: function (id) {
-      if (id !== modemId) {
-        modemId = id;
-        pending = false;
-        marking = new Set();
-        messages = [];
-        state = id ? "正在读取短信…" : "未检测到可用模组";
-        if (dialog.open) dialog.close();
-        render();
-      }
+  function refresh(id) {
+    if (id !== modemId) {
+      modemId = id;
+      pending = false;
+      marking = new Set();
+      messages = [];
+      expanded = false;
+      actionSender = null;
+      archived = new Set();
+      try {
+        var saved = JSON.parse(localStorage.getItem(archiveKey + id));
+        if (Array.isArray(saved)) archived = new Set(saved);
+      } catch {}
+      state = id ? "正在读取短信…" : "未检测到可用模组";
+      if (dialog.open) dialog.close();
+      render();
+    }
+    if (
+      !id ||
+      deleting ||
+      pending ||
+      marking.size ||
+      document.hidden ||
+      !preview.isConnected
+    )
+      return;
+    var request = safe(smsService.listSms(id));
+    pending = request;
+    request.then(function (result) {
+      if (pending !== request || !preview.isConnected) return;
+      pending = false;
+      var next = previewMessages(result);
+      var nextState =
+        result && Array.isArray(result.conversations) ? "" : "暂时无法读取短信";
       if (
-        !id ||
-        pending ||
-        marking.size ||
-        document.hidden ||
-        !preview.isConnected
+        nextState === state &&
+        JSON.stringify(next) === JSON.stringify(messages)
       )
         return;
-      var request = safe(smsService.listSms(id));
-      pending = request;
-      request.then(function (result) {
-        if (pending !== request || !preview.isConnected) return;
-        pending = false;
-        var next = previewMessages(result);
-        var nextState =
-          result && Array.isArray(result.conversations)
-            ? ""
-            : "暂时无法读取短信";
-        if (
-          nextState === state &&
-          JSON.stringify(next) === JSON.stringify(messages)
-        )
-          return;
-        messages = next;
-        state = nextState;
-        render();
-        if (dialog.open && activeSender) {
-          renderThread(activeSender);
-          markConversationRead(activeSender);
-        }
-      });
-    },
-  };
+      messages = next;
+      state = nextState;
+      render();
+      if (dialog.open && activeSender) {
+        renderThread(activeSender);
+        markConversationRead(activeSender);
+      }
+    });
+  }
+  return { card: preview, dialog: dialog, refresh: refresh };
 }
 function icon(name) {
   var paths = {
@@ -1136,6 +1411,10 @@ function icon(name) {
     close: ["M7 7l10 10", "M17 7 7 17"],
     edit: ["M16 3a2.12 2.12 0 0 1 3 3L8 17l-4 1 1-4Z", "m14 5 3 3"],
     arrowUp: ["M12 19V5", "M5 12l7-7 7 7"],
+    chevronUp: ["m6 15 6-6 6 6"],
+    chevronDown: ["m6 9 6 6 6-6"],
+    archive: ["M4 8v12h16V8M3 4h18v4H3zM10 12h4"],
+    trash: ["M3 6h18M8 6V3h8v3M5 6l1 14h12l1-14M10 10v6m4-6v6"],
     pause: ["M6 4h4v16H6z", "M14 4h4v16h-4z"],
     play: ["M6 4l13 8-13 8V4z"],
   };
@@ -1489,7 +1768,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2-sms-swipe-1",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)

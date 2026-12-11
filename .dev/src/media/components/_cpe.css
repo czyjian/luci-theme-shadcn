@@ -172,6 +172,17 @@
   }
   .cpe-sms-list {
     @apply flex max-h-64 min-h-0 flex-1 flex-col overflow-y-auto lg:max-h-none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--foreground-a30) transparent;
+
+    &::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      border-radius: 9999px;
+      background-color: var(--foreground-a30);
+    }
 
     button {
       @apply border-border hover:bg-muted focus-visible:outline-ring block w-full shrink-0 cursor-pointer rounded-none border-0 border-b bg-transparent px-2 py-2.5 text-left text-sm focus-visible:-outline-offset-2;
@@ -213,6 +224,29 @@
     &::backdrop {
       @apply bg-black/40;
     }
+    &.is-composing {
+      @apply h-fit overflow-y-auto;
+
+      .cpe-sms-dialog-heading > p:empty {
+        @apply hidden;
+      }
+      .cpe-sms-title-row h3 {
+        @apply max-w-full;
+      }
+      .cpe-sms-thread {
+        @apply flex-none px-5 pt-4 pb-3;
+      }
+      .cpe-sms-recipient-field {
+        @apply grid gap-2;
+
+        label {
+          @apply text-sm font-medium;
+        }
+        input {
+          @apply m-0 w-full;
+        }
+      }
+    }
     header {
       @apply border-border flex shrink-0 items-center justify-between gap-4 border-b px-6 py-5;
     }
@@ -227,6 +261,9 @@
     }
     .cpe-sms-note-editor[hidden] {
       @apply hidden;
+    }
+    :is(.cpe-sms-note-editor, .cpe-sms-recipient-field) input:focus {
+      @apply bg-muted border-input ring-0 outline-none;
     }
     .cpe-sms-note-editor:not([hidden]) {
       @apply m-0 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1;
@@ -531,6 +568,29 @@ body:has(.cpe-dashboard) .content-card {
   }
   .cpe-sms-list .cpe-conversation-icon {
     @apply bg-panel-bg text-muted-foreground inline-flex size-10 shrink-0 items-center justify-center rounded-xl;
+  }
+  .cpe-sms-row {
+    @apply relative shrink-0 overflow-hidden rounded-xl;
+
+    > button {
+      @apply relative touch-pan-y transition-transform motion-reduce:transition-none;
+    }
+    &.is-open > button {
+      transform: translateX(-5.5rem);
+    }
+  }
+  .cpe-sms-list .cpe-sms-row-actions {
+    @apply absolute inset-y-0 right-0 flex w-[5.5rem] items-center justify-end gap-1;
+
+    &[inert] {
+      @apply invisible;
+    }
+    > button {
+      @apply bg-panel-bg hover:bg-muted flex size-10 items-center justify-center p-0;
+    }
+    > .cbi-button-remove {
+      @apply border-destructive bg-destructive text-destructive-fg hover:bg-destructive-a90;
+    }
   }
   .cpe-conversation-details {
     @apply min-w-0 flex-1 leading-tight;
