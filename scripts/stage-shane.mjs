@@ -30,7 +30,9 @@ async function copy(from, to) {
     const src = path.join(from, ent.name),
       dst = path.join(
         to,
-        ent.name === "shadcn.update" ? ent.name : rename(ent.name),
+        ["shadcn.update", "shadcn.nat"].includes(ent.name)
+          ? ent.name
+          : rename(ent.name),
       );
     if (ent.isDirectory()) await copy(src, dst);
     else {
@@ -48,7 +50,11 @@ async function copy(from, to) {
 await fs.mkdir(target, { recursive: true });
 for (const dir of ["htdocs", "ucode", "root"])
   await copy(path.join(root, dir), path.join(target, dir));
+await fs.rm(path.join(target, "root/usr/libexec/rpcd/shadcn-shane.nat"), {
+  force: true,
+});
 await fs.chmod(path.join(target, "root/usr/libexec/rpcd/shadcn.update"), 0o755);
+await fs.chmod(path.join(target, "root/usr/libexec/rpcd/shadcn.nat"), 0o755);
 await fs.chmod(
   path.join(target, "root/etc/uci-defaults/31_shadcn-shane-update"),
   0o755,

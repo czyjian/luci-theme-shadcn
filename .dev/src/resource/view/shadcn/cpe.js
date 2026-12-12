@@ -2883,9 +2883,11 @@ return view.extend({
       lowerGrid,
       E("div", { class: "cpe-footer" }, [
         E("nav", { class: "cpe-shortcuts", "aria-label": "CPE 快捷入口" }, [
-          link("更多信息", "admin/modem/qmodem/overview"),
-          link("流量统计", "admin/modem/qmodem/traffic"),
+          link("拨号配置", "admin/modem/qmodem/network_config"),
           link("短信", "admin/modem/qmodem/sms"),
+          link("流量统计", "admin/modem/qmodem/traffic"),
+          link("AT 调试", "admin/modem/qmodem/debug"),
+          link("高级配置", "admin/modem/qmodem/config_advanced"),
         ]),
         copyrightNode,
         updates.render(),
