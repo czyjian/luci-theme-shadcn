@@ -91,11 +91,7 @@ remote_component() {
  nl='
 '
  log="直连: $url"
- if [ "$mirror" = on ]; then
-  reply=$(release_reply 2 4 "$url") || reply=''
- else
-  reply=$(release_reply 3 10 "$url") || reply=''
- fi
+ reply=$(release_reply 3 10 "$url") || reply=''
  code=${reply##*
 }
  [ -n "$reply" ] && log="$log -> HTTP ${code:-?}" || log="$log -> 请求失败/超时"
@@ -122,6 +118,10 @@ remote_component() {
   installed=$(printf '%s' "$local_json" | jq -r '.version')
   relation=$(compare_package_versions "$installed" "$available") || relation=failed
   log="${log}${nl}结果: 最新 $available (当前 $installed -> $relation)"
+  if [ "$source" = mirror ] && [ "$relation" != ahead ]; then
+   relation=failed
+   log="${log}${nl}镜像版本可能滞后，无法确认最新版本"
+  fi
  elif [ "$relation" != unpublished ]; then
   log="${log}${nl}结果: 未获取到有效 Release 版本"
  fi
@@ -139,26 +139,23 @@ if [ -n "$(printf '%s' "$q" | jq -r '.version')" ]; then
  sms=$(ubus -t 3 call qmodem.sms status 2>/dev/null) || sms='{}'
 fi
 remote='null'
-cache=/tmp/shadcn-update-check-$mirror.json
+cache=/tmp/shadcn-update-check.json
 versions=$(printf '%s\n' "$q" "$t" | jq -cs 'map(.version)')
-snapshot=$(jq -c --argjson versions "$versions" 'select(.schema==4 and .installed_versions==$versions)' "$cache" 2>/dev/null)
+snapshot=$(jq -c --argjson versions "$versions" 'select(.schema==5 and .installed_versions==$versions)' "$cache" 2>/dev/null)
 if [ "$1" = check ]; then
  exec 9>/var/run/shadcn-update.lock
  if flock -n 9; then
-  now=$(date +%s); cached=$(printf '%s' "$snapshot" | jq -r '.checked_at//0'); cached=${cached:-0}
-  if [ "$now" -ge "$cached" ] && [ $((now-cached)) -lt 300 ]; then remote=$snapshot
-  else
+   now=$(date +%s)
    qresult=/var/run/shadcn-update-q.$$; tresult=/var/run/shadcn-update-t.$$
    trap 'rm -f "$qresult" "$tresult"' EXIT
    remote_component qmodem czyjian/QModem "$q" >"$qresult" & qpid=$!
    remote_component theme czyjian/luci-theme-shadcn "$t" >"$tresult" & tpid=$!
    wait "$qpid"; wait "$tpid"
    qr=$(cat "$qresult"); tr=$(cat "$tresult")
-   remote=$(jq -cn --argjson q "$qr" --argjson t "$tr" --argjson time "$now" --argjson versions "$versions" '{schema:4,checked_at:$time,installed_versions:$versions,components:[$q,$t]}')
+   remote=$(jq -cn --argjson q "$qr" --argjson t "$tr" --argjson time "$now" --argjson versions "$versions" '{schema:5,checked_at:$time,installed_versions:$versions,components:[$q,$t]}')
    if printf '%s' "$remote" | jq -e 'all(.components[]; .state!="failed")' >/dev/null 2>&1; then
     printf '%s\n' "$remote" >"$cache.tmp" && mv "$cache.tmp" "$cache"
    fi
-  fi
  else remote='{"busy":true}'; fi
 elif [ -n "$snapshot" ]; then remote=$snapshot; fi
 jq -cn --argjson q "$q" --argjson t "$t" --arg ui "$ui_version" --arg smsv "$sms_version" --argjson sms "$sms" --argjson remote "$remote" \
