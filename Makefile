@@ -9,7 +9,7 @@ LUCI_TITLE:=A modern sidebar LuCI theme for OpenWrt, built with shadcn/ui design
 LUCI_DEPENDS:=+luci-base +curl +jq +flock +luci-lib-nixio
 
 PKG_VERSION:=0.6.3
-PKG_RELEASE:=2026120901
+PKG_RELEASE:=2026121201
 PKG_LICENSE:=Apache-2.0
 
 LUCI_MINIFY_CSS:=
