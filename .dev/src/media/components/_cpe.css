@@ -931,7 +931,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply focus-visible:outline-primary cursor-pointer focus-visible:outline-2;
   }
   .cpe-cellular-drawer {
-    @apply border-border bg-panel-bg text-foreground fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(36rem,100vw)] max-w-none overflow-hidden rounded-l-xl border-0 border-l p-0 shadow-sm outline-none;
+    @apply border-border bg-panel-bg text-foreground fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(550px,100vw)] max-w-none overflow-hidden rounded-l-xl border-0 border-l p-0 shadow-sm outline-none max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0 max-md:shadow-none;
     &[open] {
       @apply flex flex-col;
     }
@@ -964,11 +964,11 @@ body:has(.cpe-dashboard) .content-card {
       }
     }
     dl {
-      @apply border-border bg-panel-bg m-0 grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] overflow-hidden rounded-lg border;
+      @apply border-border bg-panel-bg m-0 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] overflow-hidden rounded-lg border;
     }
     dt,
     dd {
-      @apply border-border m-0 min-w-0 border-b px-4 py-2.5 text-[0.9375rem] leading-6 last:border-b-0;
+      @apply border-border m-0 min-w-0 border-b px-4 py-2.5 text-[0.9375rem] leading-6 last:border-b-0 max-md:px-2.5;
     }
     dt {
       @apply text-muted-foreground bg-muted/20;
@@ -1018,20 +1018,19 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-interface-trigger {
     @apply hover:bg-muted w-full cursor-pointer text-left shadow-none focus:outline-none focus-visible:outline-none;
   }
+  .cpe-client-trigger {
+    @apply hover:bg-muted w-full cursor-pointer text-left shadow-none;
+  }
   .cpe-wireless-trigger {
     @apply hover:bg-muted cursor-pointer transition-colors focus:outline-none focus-visible:outline-none;
   }
   .cpe-interface-trigger .cpe-interface-label {
     @apply min-w-0 flex-1;
   }
-  .cpe-interface-drawer {
-    @apply max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0 max-md:shadow-none;
-
-    dd {
-      @apply [overflow-wrap:anywhere];
-    }
+  .cpe-interface-drawer dd {
+    @apply [overflow-wrap:anywhere];
   }
-  .cpe-interface-drawer .cpe-cellular-body > a {
+  .cpe-interface-drawer .cpe-cellular-body > :is(a, button) {
     @apply mt-4 inline-flex no-underline!;
   }
   .cpe-cellular-drawer > header > button:focus,

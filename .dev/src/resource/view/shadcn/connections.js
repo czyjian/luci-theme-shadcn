@@ -114,6 +114,12 @@ function create() {
     protocol = "all",
     status = "all",
     selected = "all";
+  var focusedDevice = null;
+  function sourceHost(ip) {
+    return focusedDevice && focusedDevice.addresses.has(addressKey(ip))
+      ? focusedDevice
+      : identify(ip);
+  }
   var paused = false,
     busy = false,
     timer = null,
@@ -176,6 +182,7 @@ function create() {
     },
     "关闭",
   );
+  var filters = [];
   function filter(options, change, label) {
     var select = E(
       "select",
@@ -188,6 +195,7 @@ function create() {
       change(select.value);
       renderRows();
     });
+    filters.push(select);
     return select;
   }
   var dialog = E(
@@ -271,7 +279,7 @@ function create() {
     var query = search.value.trim().toLowerCase();
     var rows = data.rows
       .filter(function (row) {
-        var host = identify(row.src),
+        var host = sourceHost(row.src),
           proto = row.protocol;
         if (selected !== "all" && host.key !== selected) return false;
         if (
@@ -318,7 +326,7 @@ function create() {
             ),
           ),
           E("td", {}, [
-            E("strong", {}, identify(row.src).name),
+            E("strong", {}, sourceHost(row.src).name),
             E("small", { class: "cpe-muted" }, endpoint(row.src, row.sport)),
           ]),
           E(
@@ -349,7 +357,7 @@ function create() {
       established = 0,
       closing = 0;
     data.rows.forEach(function (row) {
-      var host = identify(row.src),
+      var host = sourceHost(row.src),
         group = groups.get(host.key) || {
           key: host.key,
           name: host.name,
@@ -367,6 +375,8 @@ function create() {
       if (/^(FIN_WAIT|CLOSE_WAIT|LAST_ACK|TIME_WAIT|CLOSE)$/.test(row.state))
         closing++;
     });
+    if (focusedDevice && !groups.has(focusedDevice.key))
+      groups.set(focusedDevice.key, Object.assign({ count: 0 }, focusedDevice));
     if (selected !== "all" && !groups.has(selected)) selected = "all";
     count.textContent =
       "共 " + data.rows.length.toLocaleString("zh-CN") + " 条";
@@ -465,8 +475,28 @@ function create() {
   }
   return {
     dialog: dialog,
-    open: function () {
+    open: function (device) {
       if (dialog.open) return;
+      focusedDevice =
+        device && device.macaddr
+          ? {
+              key: device.macaddr.toLowerCase(),
+              name: device.hostname || device.ipaddr || device.macaddr,
+              addresses: new Set(device.addresses.map(addressKey)),
+            }
+          : null;
+      selected = focusedDevice ? focusedDevice.key : "all";
+      search.value = "";
+      protocol = status = "all";
+      filters.forEach(function (node) {
+        node.value = "all";
+      });
+      data = { rows: [] };
+      summary.replaceChildren();
+      devices.replaceChildren();
+      body.replaceChildren();
+      count.textContent = "";
+      note.textContent = "正在读取连接…";
       epoch++;
       dialog.showModal();
       refresh(true);
@@ -475,6 +505,30 @@ function create() {
 }
 return L.Class.extend({
   create: create,
+  deviceAddresses: function (mac, known) {
+    return hints().then(function (hosts) {
+      var key = Object.keys(hosts || {}).find(function (key) {
+        return key.toLowerCase() === mac.toLowerCase();
+      });
+      var host = key ? hosts[key] : {};
+      var addresses = new Map();
+      (host.ipaddrs || [])
+        .concat(host.ip6addrs || [], known)
+        .forEach(function (ip) {
+          if (typeof ip === "string" && ip) addresses.set(addressKey(ip), ip);
+        });
+      return Array.from(addresses.values());
+    });
+  },
+  countDevice: function (addresses) {
+    var keys = new Set(addresses.map(addressKey));
+    return snapshot().then(function (data) {
+      if (data.error || !Array.isArray(data.rows)) return null;
+      return data.rows.filter(function (row) {
+        return keys.has(addressKey(row.src));
+      }).length;
+    });
+  },
   addressKey: addressKey,
   hostIndex: hostIndex,
   stateLabel: stateLabel,

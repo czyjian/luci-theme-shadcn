@@ -1556,15 +1556,14 @@ var interfaceDump = rpc.declare({
   expect: { interface: [] },
 });
 
-function createInterfaceDrawer() {
-  var title = E("h3", { id: "cpe-interface-title" }, "网络接口");
+function createDetailDrawer(titleId) {
+  var title = E("h3", { id: titleId });
   var body = E("div", { class: "cpe-cellular-body", "aria-live": "polite" });
-  var request = 0;
   var dialog = E(
     "dialog",
     {
       class: "cpe-cellular-drawer cpe-interface-drawer",
-      "aria-labelledby": "cpe-interface-title",
+      "aria-labelledby": titleId,
     },
     [
       E("header", {}, [
@@ -1607,6 +1606,14 @@ function createInterfaceDrawer() {
       ),
     ]);
   }
+  return { dialog, title, body, section };
+}
+
+function createInterfaceDrawer() {
+  var { dialog, title, body, section } = createDetailDrawer(
+    "cpe-interface-title",
+  );
+  var request = 0;
   function addresses(entries) {
     return (entries || [])
       .map(function (entry) {
@@ -1681,6 +1688,118 @@ function createInterfaceDrawer() {
   };
 }
 
+function fmtDur(sec) {
+  var s = Number(sec);
+  if (!Number.isFinite(s) || s < 0) return null;
+  if (s < 60) return Math.floor(s) + " 秒";
+  if (s < 3600) return Math.floor(s / 60) + " 分钟";
+  return (
+    Math.floor(s / 3600) + " 小时 " + Math.floor((s % 3600) / 60) + " 分钟"
+  );
+}
+function fmtRate(kbps) {
+  var k = Number(kbps);
+  if (!Number.isFinite(k) || k <= 0) return "—";
+  return (k / 1000).toFixed(0) + " Mbps";
+}
+
+function createClientDrawer(connectionDialog) {
+  var { dialog, title, body, section } = createDetailDrawer("cpe-client-title");
+  var request = 0;
+  return {
+    dialog: dialog,
+    open: function (device, accessType, wifiItems) {
+      var ticket = ++request;
+      var mac = device.macaddr.toLowerCase();
+      var knownAddresses = device.addresses;
+      var radio = (wifiItems || []).find(function (item) {
+        return (item.clientMacs || []).includes(mac);
+      });
+      function addresses(ipv6) {
+        var values = knownAddresses.filter(function (ip) {
+          return ip.includes(":") === ipv6;
+        });
+        return values.length
+          ? values.map(function (ip) {
+              return E("div", {}, ip);
+            })
+          : "—";
+      }
+      title.textContent = device.hostname || "设备详情";
+      var ipv4 = E("div", {}, addresses(false)),
+        ipv6 = E("div", {}, addresses(true));
+      var count = E("span", {}, "正在读取…");
+      var currentConnections = section("当前连接", [["来源连接数", count]]);
+      body.replaceChildren(
+        section("设备信息", [
+          ["IPv4 地址", ipv4],
+          ["IPv6 地址", ipv6],
+          ["MAC 地址", device.macaddr],
+          ["接入方式", accessType],
+        ]),
+        currentConnections,
+        E(
+          "button",
+          {
+            type: "button",
+            class: "cbi-button",
+            click: function () {
+              dialog.close();
+              connectionDialog.open(
+                Object.assign({}, device, { addresses: knownAddresses }),
+              );
+            },
+          },
+          "查看连接详情",
+        ),
+      );
+      dialog.showModal();
+      safe(connections.deviceAddresses(mac, knownAddresses))
+        .then(function (resolved) {
+          if (ticket !== request || !dialog.open) return null;
+          if (resolved) {
+            knownAddresses = resolved;
+            ipv4.replaceChildren(...[].concat(addresses(false)));
+            ipv6.replaceChildren(...[].concat(addresses(true)));
+          }
+          return safe(connections.countDevice(knownAddresses));
+        })
+        .then(function (value) {
+          if (ticket === request && dialog.open)
+            count.textContent = value == null ? "暂时无法读取" : String(value);
+        });
+      if (radio)
+        safe(iwinfoAssoc(radio.ifname)).then(function (result) {
+          if (ticket !== request || !dialog.open) return;
+          var station =
+            ((result && result.results) || []).find(function (entry) {
+              return String(entry.mac || "").toLowerCase() === mac;
+            }) || {};
+          currentConnections.before(
+            section("无线详情", [
+              ["SSID", radio.ssid],
+              ["频段", radio.band],
+              [
+                "信号强度",
+                station.signal == null ? null : station.signal + " dBm",
+              ],
+              [
+                "下载 / 上传协商速率",
+                fmtRate(station.tx?.rate) + " / " + fmtRate(station.rx?.rate),
+              ],
+              [
+                "连接时长",
+                station.connected_time == null
+                  ? null
+                  : fmtDur(station.connected_time),
+              ],
+            ]),
+          );
+        });
+    },
+  };
+}
+
 function createWirelessDrawer() {
   var title = E("h3", { id: "cpe-wireless-title" }, "无线网络"),
     body = E("div", { class: "cpe-cellular-body", "aria-live": "polite" });
@@ -1732,20 +1851,6 @@ function createWirelessDrawer() {
         }),
       ),
     ]);
-  }
-  function fmtDur(sec) {
-    var s = Number(sec);
-    if (!Number.isFinite(s) || s < 0) return null;
-    if (s < 60) return Math.floor(s) + " 秒";
-    if (s < 3600) return Math.floor(s / 60) + " 分钟";
-    return (
-      Math.floor(s / 3600) + " 小时 " + Math.floor((s % 3600) / 60) + " 分钟"
-    );
-  }
-  function fmtRate(kbps) {
-    var k = Number(kbps);
-    if (!Number.isFinite(k) || k <= 0) return "—";
-    return (k / 1000).toFixed(0) + " Mbps";
   }
   return {
     dialog: dialog,
@@ -1852,7 +1957,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2-sms-swipe-3-list-focus-2-interface-mobile-1",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2-sms-swipe-3-list-focus-2-interface-mobile-1-client-detail-1-wide-drawers-5",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -2759,6 +2864,7 @@ return view.extend({
     var connectionDialog = connections.create();
     var cellularDrawer = cellular.create();
     var interfaceDrawer = createInterfaceDrawer();
+    var clientDrawer = createClientDrawer(connectionDialog);
     var wirelessDrawer = createWirelessDrawer();
     var clientsCard = E("div"),
       interfacesCard = E("div");
@@ -2788,6 +2894,7 @@ return view.extend({
       connectionDialog.dialog,
       cellularDrawer.dialog,
       interfaceDrawer.dialog,
+      clientDrawer.dialog,
       wirelessDrawer.dialog,
     );
     function paint(r, id, loaded) {
@@ -2837,25 +2944,26 @@ return view.extend({
           var lanName = lanDevice && lanDevice.getName();
           if (lanName) {
             var known = {},
-              active = {};
+              active = {},
+              addressesByMac = {};
             lease.forEach(function (x) {
               if (x.macaddr) known[x.macaddr.toLowerCase()] = x;
             });
             JSON.parse(neighborResult.stdout || "[]").forEach(function (x) {
-              if (
-                x.dev !== lanName ||
-                !x.lladdr ||
-                !(x.state || []).some(function (state) {
-                  return (
-                    ["REACHABLE", "DELAY", "PROBE", "PERMANENT"].indexOf(
-                      state,
-                    ) !== -1
-                  );
-                })
-              )
-                return;
+              if (x.dev !== lanName || !x.lladdr || !x.dst) return;
               var mac = x.lladdr.toLowerCase(),
-                record = active[mac];
+                states = x.state || [];
+              var reachable = states.some(function (state) {
+                return ["REACHABLE", "DELAY", "PROBE", "PERMANENT"].includes(
+                  state,
+                );
+              });
+              if (!reachable && !states.includes("STALE")) return;
+              var addresses =
+                addressesByMac[mac] || (addressesByMac[mac] = new Set());
+              addresses.add(x.dst);
+              if (!reachable) return;
+              var record = active[mac];
               if (!record)
                 record = active[mac] = {
                   macaddr: x.lladdr.toUpperCase(),
@@ -2865,6 +2973,7 @@ return view.extend({
               else if (x.dst.indexOf(":") === -1) record.ipaddr = x.dst;
             });
             connectedDevices = Object.keys(active).map(function (mac) {
+              active[mac].addresses = Array.from(addressesByMac[mac]);
               return active[mac];
             });
           }
@@ -3239,39 +3348,49 @@ return view.extend({
           connectedDevices && connectedDevices.length
             ? connectedDevices.map(function (x) {
                 var accessType = wireless.connectionType(x.macaddr, wifiItems);
-                return E("div", { class: "cpe-client" }, [
-                  E(
-                    "div",
-                    { class: "cpe-client-icon", "aria-hidden": "true" },
-                    icon(
-                      /iphone|phone|android|手机/i.test(x.hostname || "")
-                        ? "phone"
-                        : "monitor",
-                    ),
-                  ),
-                  E("div", {}, [
-                    E("strong", {}, x.hostname || "未命名设备"),
-                    E("small", { class: "cpe-muted" }, x.ipaddr || "—"),
-                    E(
-                      "small",
-                      { class: "cpe-muted cpe-client-mac" },
-                      x.macaddr || "",
-                    ),
-                  ]),
-                  E(
-                    "span",
-                    {
-                      class:
-                        "cpe-client-connected" +
-                        (accessType === "无线"
-                          ? " is-wireless"
-                          : accessType === "未知"
-                            ? " is-unknown"
-                            : ""),
+                return E(
+                  "button",
+                  {
+                    type: "button",
+                    class: "cpe-client cpe-client-trigger",
+                    click: function () {
+                      clientDrawer.open(x, accessType, wifiItems);
                     },
-                    accessType,
-                  ),
-                ]);
+                  },
+                  [
+                    E(
+                      "div",
+                      { class: "cpe-client-icon", "aria-hidden": "true" },
+                      icon(
+                        /iphone|phone|android|手机/i.test(x.hostname || "")
+                          ? "phone"
+                          : "monitor",
+                      ),
+                    ),
+                    E("div", {}, [
+                      E("strong", {}, x.hostname || "未命名设备"),
+                      E("small", { class: "cpe-muted" }, x.ipaddr || "—"),
+                      E(
+                        "small",
+                        { class: "cpe-muted cpe-client-mac" },
+                        x.macaddr || "",
+                      ),
+                    ]),
+                    E(
+                      "span",
+                      {
+                        class:
+                          "cpe-client-connected" +
+                          (accessType === "无线"
+                            ? " is-wireless"
+                            : accessType === "未知"
+                              ? " is-unknown"
+                              : ""),
+                      },
+                      accessType,
+                    ),
+                  ],
+                );
               })
             : [
                 E(
