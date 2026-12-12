@@ -966,6 +966,9 @@ body:has(.cpe-dashboard) .content-card {
     dl {
       @apply border-border bg-panel-bg m-0 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] overflow-hidden rounded-lg border;
     }
+    &:not(.cpe-interface-drawer) dl {
+      @apply md:grid-cols-[minmax(0,42fr)_minmax(0,58fr)];
+    }
     dt,
     dd {
       @apply border-border m-0 min-w-0 border-b px-4 py-2.5 text-[0.9375rem] leading-6 last:border-b-0 max-md:px-2.5;
