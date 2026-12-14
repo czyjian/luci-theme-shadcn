@@ -1814,20 +1814,42 @@ function trendGraph(
   let max = Math.max(min + 1, ...points.map((p) => p[1]));
   for (let y of [10, 60, 110, 160, 210])
     path("M0 " + y + "H720", "cpe-gridline");
-  let d = "",
-    last = null;
+  let d = "";
+  let last = null;
+  let segment = [];
+  function flushSegment() {
+    if (!segment.length) return;
+    const [{ x, y }] = segment;
+    d +=
+      "M" +
+      x +
+      " " +
+      y +
+      (segment.length === 1 ? "h0.8" : curvePath(segment, "y"));
+    segment = [];
+  }
   for (let [t, v] of points) {
-    let x = 2 + 716 * (1 - (now - t) / seconds);
+    let x = markTimeouts
+      ? 720 * (1 - (now - t) / seconds)
+      : 2 + 716 * (1 - (now - t) / seconds);
     if (v < 0 && markTimeouts) {
+      flushSegment();
       path("M" + x + " 190v20", "cpe-line tx");
       last = null;
       continue;
     }
     let y = 210 - (200 * (v - min)) / (max - min);
-    d += (last != null && t - last <= gap ? "L" : "M") + x + " " + y + "h0.8";
+    if (markTimeouts) {
+      if (last !== null && (t - last > gap || t <= last)) flushSegment();
+      segment.push({ x, y });
+    } else {
+      d += (last != null && t - last <= gap ? "L" : "M") + x + " " + y + "h0.8";
+    }
     last = t;
   }
+  flushSegment();
   path(d, "cpe-line rx");
+  if (markTimeouts) svg.lastChild.setAttribute("stroke-linecap", "round");
   return svg;
 }
 function createDetailDrawer(titleId) {
@@ -2532,12 +2554,13 @@ return view.extend({
           type: "button",
           class: "topbar-icon-btn",
           style:
-            "width:24px;height:24px;align-self:center;margin-left:6px;padding:0;position:relative;top:1px",
+            "width:24px;height:24px;align-self:center;margin-left:6px;padding:0",
           title: "切换到网络质量",
           "aria-label": "切换到网络质量",
           click: function (event) {
             releasePointerFocus(event);
             qualityMode = !qualityMode;
+            qualityHover = null;
             modeTitle.textContent = qualityMode ? "网络质量" : "实时流量";
             switchMode.title = qualityMode
               ? "切换到实时流量"
@@ -2661,6 +2684,7 @@ return view.extend({
       var original = Array.from(cardEl.children).slice(1);
       var panel = E("div", { hidden: "" });
       cardEl.append(panel);
+      var qualityHover = null;
       function drawQuality() {
         if (!qualityMode) return;
         var now = qualityData?.now,
@@ -2668,10 +2692,91 @@ return view.extend({
         var points = (qualityData?.samples || []).filter(
           (p) => now - p[0] <= seconds,
         );
+        var hasRange = points.length > 1 && points.at(-1)[0] > points[0][0];
+        var plotEnd = hasRange ? points.at(-1)[0] : now;
+        var plotSpan = hasRange ? plotEnd - points[0][0] : seconds;
         var values = qualityStats(points);
         var stale = !points.length || now - points.at(-1)[0] > 8;
         if (stale) values[0] = null;
         var labels = ["当前延迟", "平均延迟", "抖动", "丢包率"];
+        var plot = trendGraph(
+          points,
+          plotEnd,
+          plotSpan,
+          "延迟走势，竖线表示探测超时",
+          0,
+          8,
+          true,
+        );
+        var cursor = E("div", {
+          style:
+            "position:absolute;top:5%;bottom:2%;border-left:1px dashed currentColor;pointer-events:none",
+          class: "cpe-muted",
+          hidden: "",
+        });
+        var tip = E("div", { class: "cpe-chart-tooltip", hidden: "" });
+        var plotWrap = E("div", { style: "position:relative" }, [
+          plot,
+          cursor,
+          tip,
+        ]);
+        function showQualitySample() {
+          var target = plotEnd - plotSpan * (1 - qualityHover);
+          var sample = points.reduce(
+            (nearest, point) =>
+              !nearest ||
+              Math.abs(point[0] - target) < Math.abs(nearest[0] - target)
+                ? point
+                : nearest,
+            null,
+          );
+          var show = qualityHover != null && Number.isFinite(now);
+          var hasSample = sample && Math.abs(sample[0] - target) <= 8;
+          cursor.hidden = tip.hidden = !show;
+          if (!show) return;
+          var fraction = qualityHover;
+          cursor.style.left = "min(" + fraction * 100 + "%, calc(100% - 1px))";
+          tip.style.left = Math.min(100, Math.max(0, fraction * 100)) + "%";
+          tip.style.top = "8px";
+          tip.style.transform =
+            fraction > 0.7
+              ? "translateX(calc(-100% - 8px))"
+              : "translateX(8px)";
+          tip.replaceChildren(
+            E(
+              "strong",
+              {},
+              timeFormat.format((hasSample ? sample[0] : target) * 1000),
+            ),
+            E(
+              "div",
+              {},
+              !hasSample
+                ? "无采样"
+                : sample[1] >= 0
+                  ? "延迟 " + sample[1].toFixed(1) + " ms"
+                  : sample[1] === -2
+                    ? "主目标超时，备用正常"
+                    : "探测超时",
+            ),
+          );
+        }
+        plotWrap.addEventListener("pointermove", function (event) {
+          var bounds = plotWrap.getBoundingClientRect();
+          if (!bounds.width) return;
+          qualityHover = Math.max(
+            0,
+            Math.min(
+              1,
+              (event.clientX - bounds.left) / (bounds.width - 1 || 1),
+            ),
+          );
+          showQualitySample();
+        });
+        plotWrap.addEventListener("pointerleave", function () {
+          qualityHover = null;
+          showQualitySample();
+        });
         panel.replaceChildren(
           E(
             "div",
@@ -2691,18 +2796,20 @@ return view.extend({
               ),
             ),
           ),
-          trendGraph(
-            points,
-            now,
-            seconds,
-            "延迟走势，竖线表示探测超时",
-            0,
-            8,
-            true,
-          ),
-          E("div", { class: "cpe-time-axis" }, [
-            E("span", {}, rangeLabels[range] + "前"),
-            E("span", {}, "现在"),
+          plotWrap,
+          E("div", { class: "cpe-time-axis", style: "padding-left:0" }, [
+            E(
+              "span",
+              {},
+              hasRange
+                ? timeFormat.format(points[0][0] * 1000)
+                : rangeLabels[range] + "前",
+            ),
+            E(
+              "span",
+              {},
+              hasRange ? timeFormat.format(plotEnd * 1000) : "现在",
+            ),
           ]),
           E("div", { class: "cpe-chart-caption" }, [
             E(
@@ -2727,6 +2834,7 @@ return view.extend({
             ),
           ]),
         );
+        showQualitySample();
       }
       cardEl.querySelector(".cpe-card-heading").style.flexWrap = "wrap";
       var lastMaxTxt = "",

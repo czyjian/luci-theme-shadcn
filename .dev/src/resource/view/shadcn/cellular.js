@@ -245,9 +245,9 @@ function create() {
       section("网络信息", general),
       ...carriers
         .filter(Boolean)
-        .map((g, i) =>
+        .map((g, i, groups) =>
           section(
-            (i ? "辅载波 SCC" + i : "主载波 PCC") +
+            (i ? "辅载波 SCC" + (groups.length > 2 ? i : "") : "主载波 PCC") +
               (g.extra ? " · " + g.extra : ""),
             g.items,
           ),
