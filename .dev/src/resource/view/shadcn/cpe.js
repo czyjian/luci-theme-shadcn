@@ -1836,7 +1836,18 @@ function trendGraph(
     }
     let y = 210 - ((markTimeouts ? 180 : 200) * (v - min)) / (max - min);
     if (markTimeouts) {
-      if (last !== null && (t - last > gap || t <= last)) flushSegment();
+      if (last !== null && (t - last > gap || t <= last)) {
+        const previous = segment.at(-1);
+        if (previous && t - last > gap && t - last <= 120) {
+          path(
+            "M" + previous.x + " " + previous.y + "L" + x + " " + y,
+            "cpe-line rx",
+          );
+          svg.lastChild.setAttribute("stroke-dasharray", "3 5");
+          svg.lastChild.setAttribute("opacity", "0.4");
+        }
+        flushSegment();
+      }
       segment.push({ x, y });
     } else {
       d += (last != null && t - last <= gap ? "L" : "M") + x + " " + y + "h0.8";
@@ -2718,7 +2729,8 @@ return view.extend({
         var plotSpan = seconds;
         const frameTime = performance.now();
         if (!qualityClock && Number.isFinite(now)) {
-          qualityClock = { time: now - 6, frameTime };
+          // Newer samples scroll into view from beyond the clipped right edge.
+          qualityClock = { time: now - 9, frameTime };
         }
         const rightAt = (time) =>
           qualityClock
@@ -2745,26 +2757,6 @@ return view.extend({
           8,
           true,
         );
-        const hold = document.createElementNS(ns, "path");
-        hold.setAttribute("class", "cpe-line rx");
-        plot.appendChild(hold);
-        const lastReading = graphPoints.at(-1);
-        function updateRightEdge(right) {
-          if (
-            !lastReading ||
-            lastReading[1] < 0 ||
-            right < lastReading[0] ||
-            right - lastReading[0] > 8
-          ) {
-            hold.removeAttribute("d");
-            return;
-          }
-          const startX = 720 * (1 - (plotEnd - lastReading[0]) / plotSpan);
-          const endX = 720 + (720 * (right - plotEnd)) / plotSpan;
-          const y = 210 - (180 * lastReading[1]) / targetScale;
-          hold.setAttribute("d", "M" + startX + " " + y + "H" + endX);
-        }
-        updateRightEdge(plotEnd);
         const guide = document.createElementNS(ns, "path");
         guide.setAttribute("class", "cpe-chart-guide");
         const dot = document.createElementNS(ns, "circle");
@@ -2807,29 +2799,36 @@ return view.extend({
               }
             }
           }
-          guide.style.display = sample ? "" : "none";
+          const show = qualityHover != null && points.length > 0;
+          guide.style.display = show ? "" : "none";
           dot.style.display = sample && sample[1] >= 0 ? "" : "none";
-          tip.hidden = !sample;
-          if (!sample) return;
-          const x = 720 * (1 - (right - sample[0]) / plotSpan);
+          tip.hidden = !show;
+          if (!show) return;
+          const x = 720 * (1 - (right - (sample?.[0] ?? target)) / plotSpan);
           guide.setAttribute("d", "M" + x + " 0V215");
           dot.setAttribute("cx", x);
           dot.setAttribute(
             "cy",
-            210 - ((180 * sample[1]) / targetScale) * markerScale,
+            210 - ((180 * (sample?.[1] ?? 0)) / targetScale) * markerScale,
           );
-          if (displayedSample !== sample) {
+          if (!sample || displayedSample !== sample) {
             displayedSample = sample;
             tip.replaceChildren(
-              E("strong", {}, timeFormat.format(sample[0] * 1000)),
+              E(
+                "strong",
+                {},
+                timeFormat.format((sample?.[0] ?? target) * 1000),
+              ),
               E(
                 "div",
                 { class: "cpe-tooltip-rx" },
-                sample[1] >= 0
-                  ? "延迟 " + sample[1].toFixed(1) + " ms"
-                  : sample[1] === -2
-                    ? "主目标超时，备用正常"
-                    : "探测超时",
+                !sample
+                  ? "未采样"
+                  : sample[1] >= 0
+                    ? "延迟 " + sample[1].toFixed(1) + " ms"
+                    : sample[1] === -2
+                      ? "主目标超时，备用正常"
+                      : "探测超时",
               ),
             );
           }
@@ -2924,7 +2923,6 @@ return view.extend({
         const lines = plot.querySelectorAll(".cpe-line");
         function positionQuality(time) {
           const right = rightAt(time);
-          updateRightEdge(right);
           const x = (720 * (plotEnd - right)) / plotSpan;
           qualityScale ??= targetScale;
           if (
