@@ -535,6 +535,11 @@ var saveContactNote = rpc.declare({
   reject: true,
 });
 
+function releasePointerFocus(event) {
+  // The dialog restores the prior focus on close, including after Escape.
+  if (event.detail > 0) event.currentTarget.blur();
+}
+
 function smsPreview() {
   var marking = new Set();
   var contactNotes = Object.create(null);
@@ -1297,7 +1302,10 @@ function smsPreview() {
         return;
       }
       if (actionSender === sender) show(false);
-      else openConversation(sender);
+      else {
+        releasePointerFocus(event);
+        openConversation(sender);
+      }
     });
     return row;
   }
@@ -1743,7 +1751,8 @@ function createClientDrawer(connectionDialog) {
           {
             type: "button",
             class: "cbi-button",
-            click: function () {
+            click: function (event) {
+              releasePointerFocus(event);
               dialog.close();
               connectionDialog.open(
                 Object.assign({}, device, { addresses: knownAddresses }),
@@ -3165,7 +3174,10 @@ return view.extend({
             class: "topbar-icon-btn",
             title: "查看蜂窝网络详情",
             "aria-label": "查看蜂窝网络详情",
-            click: cellularDrawer.open,
+            click: function (event) {
+              releasePointerFocus(event);
+              cellularDrawer.open();
+            },
           },
           "›",
         ),
@@ -3184,7 +3196,8 @@ return view.extend({
                       class: "cpe-wireless-network cpe-wireless-trigger",
                       role: "button",
                       tabindex: "0",
-                      click: function () {
+                      click: function (event) {
+                        releasePointerFocus(event);
                         wirelessDrawer.open(item, connectedDevices);
                       },
                       keydown: function (event) {
@@ -3336,7 +3349,10 @@ return view.extend({
             {
               type: "button",
               class: "cpe-connections-trigger",
-              click: connectionDialog.open,
+              click: function (event) {
+                releasePointerFocus(event);
+                connectionDialog.open();
+              },
               "aria-label": "查看实时连接详情",
             },
             "查看连接详情 →",
@@ -3355,7 +3371,8 @@ return view.extend({
                   {
                     type: "button",
                     class: "cpe-client cpe-client-trigger",
-                    click: function () {
+                    click: function (event) {
+                      releasePointerFocus(event);
                       clientDrawer.open(x, accessType, wifiItems);
                     },
                   },
@@ -3421,7 +3438,8 @@ return view.extend({
                   type: "button",
                   class: "cpe-interface cpe-interface-trigger",
                   "aria-haspopup": "dialog",
-                  click: function () {
+                  click: function (event) {
+                    releasePointerFocus(event);
                     interfaceDrawer.open(n.getName(), n.isUp(), dev);
                   },
                 },
