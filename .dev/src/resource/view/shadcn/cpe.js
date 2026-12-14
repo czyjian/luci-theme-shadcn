@@ -1798,6 +1798,7 @@ function trendGraph(
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", label);
   svg.style.width = "100%";
+  if (markTimeouts) svg.style.overflow = "hidden";
   function path(d, cls) {
     let line = document.createElementNS(svg.namespaceURI, "path");
     line.setAttribute("class", cls);
@@ -1805,7 +1806,9 @@ function trendGraph(
     svg.appendChild(line);
   }
   let max = Math.max(min + 1, ...points.map((p) => p[1]));
-  for (let y of [10, 60, 110, 160, 210])
+  for (let y of markTimeouts
+    ? [30, 75, 120, 165, 210]
+    : [10, 60, 110, 160, 210])
     path("M0 " + y + "H720", "cpe-gridline");
   let d = "";
   let last = null;
@@ -1831,7 +1834,7 @@ function trendGraph(
       last = null;
       continue;
     }
-    let y = 210 - (200 * (v - min)) / (max - min);
+    let y = 210 - ((markTimeouts ? 180 : 200) * (v - min)) / (max - min);
     if (markTimeouts) {
       if (last !== null && (t - last > gap || t <= last)) flushSegment();
       segment.push({ x, y });
@@ -2476,6 +2479,7 @@ return view.extend({
       }
       svg.addEventListener("pointermove", pointAt);
       svg.addEventListener("pointerdown", pointAt);
+      svg.addEventListener("mousedown", (event) => event.preventDefault());
       svg.addEventListener("pointerleave", function (event) {
         if (svg.isConnected && event.pointerType !== "touch") hideTooltip();
       });
@@ -2483,12 +2487,27 @@ return view.extend({
         if (svg.isConnected) hideTooltip();
       });
 
+      function chartAxis(ticks, label) {
+        [30, 120, 210].forEach((y, i) => {
+          ticks[i].setAttribute(
+            "style",
+            "position:absolute;top:" +
+              (y / 215) * 100 +
+              "%;transform:translateY(-50%)",
+          );
+        });
+        return E(
+          "div",
+          {
+            class: "cpe-chart-axis",
+            style: "top:0",
+            "aria-label": label,
+          },
+          ticks,
+        );
+      }
       chart.append(
-        E("div", { class: "cpe-chart-axis", "aria-hidden": "true" }, [
-          yMaxEl,
-          yMidEl,
-          E("span", {}, "0"),
-        ]),
+        chartAxis([yMaxEl, yMidEl, E("span", {}, "0")], "流量刻度（Mbps）"),
         svg,
         tooltip,
       );
@@ -2552,6 +2571,12 @@ return view.extend({
           click: function () {
             qualityMode = !qualityMode;
             qualityHover = null;
+            qualityClock = null;
+            qualityScale =
+              qualityScaleTime =
+              qualityLastTarget =
+              qualityTransition =
+                null;
             modeTitle.textContent = qualityMode ? "网络质量" : "实时流量";
             switchMode.title = qualityMode
               ? "切换到实时流量"
@@ -2605,6 +2630,8 @@ return view.extend({
                   start: null,
                   reveal: true,
                 };
+              if (qualityMode && range !== entry[0])
+                qualityTransition = { reveal: true };
               range = entry[0];
               drawQuality();
               try {
@@ -2675,23 +2702,42 @@ return view.extend({
       var original = Array.from(cardEl.children).slice(1);
       var panel = E("div", { hidden: "" });
       cardEl.append(panel);
-      var qualityHover = null;
+      var qualityHover = null,
+        qualityClock = null;
+      var qualityFrame = 0;
+      var qualityScale = null;
+      var qualityScaleTime = null;
+      var qualityLastTarget = null;
+      var qualityTransition = null;
       function drawQuality() {
         if (!qualityMode) return;
         var now = qualityData?.now,
           seconds = parseInt(range) * 60;
-        var points = (qualityData?.samples || []).filter(
-          (p) => now - p[0] <= seconds,
-        );
-        var hasRange = points.length > 1 && points.at(-1)[0] > points[0][0];
-        var plotEnd = hasRange ? points.at(-1)[0] : now;
-        var plotSpan = hasRange ? plotEnd - points[0][0] : seconds;
+        var samples = qualityData?.samples || [];
+        var latestTime = samples.at(-1)?.[0];
+        var plotSpan = seconds;
+        const frameTime = performance.now();
+        if (!qualityClock && Number.isFinite(now)) {
+          qualityClock = { time: now - 6, frameTime };
+        }
+        const rightAt = (time) =>
+          qualityClock
+            ? qualityClock.time + (time - qualityClock.frameTime) / 1000
+            : now;
+        const plotEnd = rightAt(frameTime);
+        var plotStart = plotEnd - plotSpan;
+        var points = samples.filter((point) => point[0] >= plotStart);
         var values = qualityStats(points);
         var stale = !points.length || now - points.at(-1)[0] > 8;
         if (stale) values[0] = null;
         var labels = ["当前延迟", "平均延迟", "抖动", "丢包率"];
+        const graphPoints = samples.filter(([time]) => time >= plotStart - 8);
+        const targetScale = Math.max(
+          1,
+          ...graphPoints.map(([, latency]) => latency),
+        );
         var plot = trendGraph(
-          points,
+          graphPoints,
           plotEnd,
           plotSpan,
           "延迟走势，竖线表示探测超时",
@@ -2699,75 +2745,124 @@ return view.extend({
           8,
           true,
         );
-        var cursor = E("div", {
-          style:
-            "position:absolute;top:5%;bottom:2%;border-left:1px dashed currentColor;pointer-events:none",
-          class: "cpe-muted",
-          hidden: "",
+        const hold = document.createElementNS(ns, "path");
+        hold.setAttribute("class", "cpe-line rx");
+        plot.appendChild(hold);
+        const lastReading = graphPoints.at(-1);
+        function updateRightEdge(right) {
+          if (
+            !lastReading ||
+            lastReading[1] < 0 ||
+            right < lastReading[0] ||
+            right - lastReading[0] > 8
+          ) {
+            hold.removeAttribute("d");
+            return;
+          }
+          const startX = 720 * (1 - (plotEnd - lastReading[0]) / plotSpan);
+          const endX = 720 + (720 * (right - plotEnd)) / plotSpan;
+          const y = 210 - (180 * lastReading[1]) / targetScale;
+          hold.setAttribute("d", "M" + startX + " " + y + "H" + endX);
+        }
+        updateRightEdge(plotEnd);
+        const guide = document.createElementNS(ns, "path");
+        guide.setAttribute("class", "cpe-chart-guide");
+        const dot = document.createElementNS(ns, "circle");
+        dot.setAttribute("class", "cpe-chart-marker rx");
+        dot.setAttribute("r", "3");
+        plot.append(guide, dot);
+        const tip = E("div", {
+          class: "cpe-chart-tooltip",
+          hidden: true,
+          role: "status",
         });
-        var tip = E("div", { class: "cpe-chart-tooltip", hidden: "" });
-        var plotWrap = E("div", { style: "position:relative" }, [
-          plot,
-          cursor,
-          tip,
-        ]);
+        const plotWrap = E("div", { style: "position:relative" }, [plot, tip]);
+        const ticks = [E("span"), E("span"), E("span")];
+        const axis = chartAxis(ticks, "延迟刻度（ms）");
+        const qualityChart = E("div", { class: "cpe-chart" }, [axis, plotWrap]);
+        function updateQualityTicks(scale) {
+          const labels = [scale.toFixed(1), (scale / 2).toFixed(1), "0"];
+          ticks.forEach((tick, i) => {
+            if (tick.textContent !== labels[i]) tick.textContent = labels[i];
+          });
+        }
+        updateQualityTicks(targetScale);
+        let displayedSample = null;
+        let markerScale = 1;
         function showQualitySample() {
-          var target = plotEnd - plotSpan * (1 - qualityHover);
-          var sample = points.reduce(
-            (nearest, point) =>
-              !nearest ||
-              Math.abs(point[0] - target) < Math.abs(nearest[0] - target)
-                ? point
-                : nearest,
-            null,
+          const right = rightAt(performance.now());
+          const target = right - plotSpan * (1 - qualityHover);
+          let sample = null;
+          let distance = 3;
+          if (qualityHover != null) {
+            for (const point of points) {
+              const delta = Math.abs(point[0] - target);
+              if (
+                point[0] <= right &&
+                point[0] >= right - plotSpan &&
+                delta <= distance
+              ) {
+                sample = point;
+                distance = delta;
+              }
+            }
+          }
+          guide.style.display = sample ? "" : "none";
+          dot.style.display = sample && sample[1] >= 0 ? "" : "none";
+          tip.hidden = !sample;
+          if (!sample) return;
+          const x = 720 * (1 - (right - sample[0]) / plotSpan);
+          guide.setAttribute("d", "M" + x + " 0V215");
+          dot.setAttribute("cx", x);
+          dot.setAttribute(
+            "cy",
+            210 - ((180 * sample[1]) / targetScale) * markerScale,
           );
-          var show = qualityHover != null && Number.isFinite(now);
-          var hasSample = sample && Math.abs(sample[0] - target) <= 8;
-          cursor.hidden = tip.hidden = !show;
-          if (!show) return;
-          var fraction = qualityHover;
-          cursor.style.left = "min(" + fraction * 100 + "%, calc(100% - 1px))";
-          tip.style.left = Math.min(100, Math.max(0, fraction * 100)) + "%";
-          tip.style.top = "8px";
-          tip.style.transform =
-            fraction > 0.7
-              ? "translateX(calc(-100% - 8px))"
-              : "translateX(8px)";
-          tip.replaceChildren(
-            E(
-              "strong",
-              {},
-              timeFormat.format((hasSample ? sample[0] : target) * 1000),
-            ),
-            E(
-              "div",
-              {},
-              !hasSample
-                ? "无采样"
-                : sample[1] >= 0
+          if (displayedSample !== sample) {
+            displayedSample = sample;
+            tip.replaceChildren(
+              E("strong", {}, timeFormat.format(sample[0] * 1000)),
+              E(
+                "div",
+                { class: "cpe-tooltip-rx" },
+                sample[1] >= 0
                   ? "延迟 " + sample[1].toFixed(1) + " ms"
                   : sample[1] === -2
                     ? "主目标超时，备用正常"
                     : "探测超时",
-            ),
-          );
+              ),
+            );
+          }
+          const width = plotWrap.clientWidth;
+          tip.style.left =
+            Math.max(
+              0,
+              Math.min(
+                width - tip.offsetWidth,
+                (x / 720) * width - tip.offsetWidth / 2,
+              ),
+            ) + "px";
         }
-        plotWrap.addEventListener("pointermove", function (event) {
-          var bounds = plotWrap.getBoundingClientRect();
+        function pointAt(event) {
+          const bounds = plot.getBoundingClientRect();
           if (!bounds.width) return;
           qualityHover = Math.max(
             0,
-            Math.min(
-              1,
-              (event.clientX - bounds.left) / (bounds.width - 1 || 1),
-            ),
+            Math.min(1, (event.clientX - bounds.left) / bounds.width),
           );
           showQualitySample();
-        });
-        plotWrap.addEventListener("pointerleave", function () {
+        }
+        function clearHover() {
           qualityHover = null;
           showQualitySample();
+        }
+        plot.addEventListener("pointermove", pointAt);
+        plot.addEventListener("pointerdown", pointAt);
+        plot.addEventListener("mousedown", (event) => event.preventDefault());
+        plot.addEventListener("pointerleave", function (event) {
+          if (plot.isConnected && event.pointerType !== "touch") clearHover();
         });
+        plot.addEventListener("blur", clearHover);
         panel.replaceChildren(
           E(
             "div",
@@ -2787,19 +2882,19 @@ return view.extend({
               ),
             ),
           ),
-          plotWrap,
-          E("div", { class: "cpe-time-axis", style: "padding-left:0" }, [
+          qualityChart,
+          E("div", { class: "cpe-time-axis" }, [
             E(
               "span",
               {},
-              hasRange
-                ? timeFormat.format(points[0][0] * 1000)
-                : rangeLabels[range] + "前",
+              samples.length ? timeFormat.format(plotStart * 1000) : "等待采样",
             ),
             E(
               "span",
               {},
-              hasRange ? timeFormat.format(plotEnd * 1000) : "现在",
+              samples.length && latestTime >= plotEnd
+                ? timeFormat.format(plotEnd * 1000)
+                : rangeLabels[range],
             ),
           ]),
           E("div", { class: "cpe-chart-caption" }, [
@@ -2825,6 +2920,67 @@ return view.extend({
             ),
           ]),
         );
+        window.cancelAnimationFrame(qualityFrame);
+        const lines = plot.querySelectorAll(".cpe-line");
+        function positionQuality(time) {
+          const right = rightAt(time);
+          updateRightEdge(right);
+          const x = (720 * (plotEnd - right)) / plotSpan;
+          qualityScale ??= targetScale;
+          if (
+            qualityLastTarget != null &&
+            targetScale < qualityLastTarget &&
+            !qualityTransition
+          )
+            qualityTransition = { from: qualityScale, start: time };
+          qualityLastTarget = targetScale;
+          qualityScale = nextChartScale(
+            qualityScale,
+            targetScale,
+            time - (qualityScaleTime ?? time),
+          );
+          qualityScaleTime = time;
+          let revealScale = 1;
+          if (qualityTransition) {
+            qualityTransition.start ??= time;
+            const elapsed = time - qualityTransition.start;
+            if (qualityTransition.reveal) {
+              revealScale =
+                1 - Math.pow(1 - Math.min(1, Math.max(0, elapsed / 250)), 3);
+              qualityScale = targetScale;
+            } else {
+              qualityScale = rangeChartScale(
+                qualityTransition.from,
+                targetScale,
+                elapsed,
+              );
+            }
+            if (elapsed >= 250) qualityTransition = null;
+          }
+          markerScale = (revealScale * targetScale) / qualityScale;
+          for (const line of lines) {
+            const scale = line.classList.contains("rx")
+              ? (revealScale * targetScale) / qualityScale
+              : 1;
+            line.setAttribute(
+              "transform",
+              "matrix(1 0 0 " + scale + " " + x + " " + 210 * (1 - scale) + ")",
+            );
+          }
+        }
+        function scrollQuality(time) {
+          if (!qualityMode || !plot.isConnected) return;
+          positionQuality(time);
+          if (qualityHover != null) showQualitySample();
+          qualityFrame = window.requestAnimationFrame(scrollQuality);
+        }
+        if (
+          qualityClock &&
+          !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          positionQuality(frameTime);
+          qualityFrame = window.requestAnimationFrame(scrollQuality);
+        }
         showQualitySample();
       }
       cardEl.querySelector(".cpe-card-heading").style.flexWrap = "wrap";
@@ -3129,6 +3285,9 @@ return view.extend({
           return rtPaused;
         },
         reset: function () {
+          qualityHover = null;
+          qualityData = null;
+          drawQuality();
           rangeTransition = null;
           rtPaused = false;
           pausedHistory = null;
@@ -3874,7 +4033,7 @@ return view.extend({
                 timeline.section("运行概况 · 次数按现存日志统计", [
                   ["系统运行", durationText(sys.uptime)],
                   [
-                    "今日 IPv4 断开 / IPv6 断开",
+                    "今日 IPv4 / IPv6 断开",
                     data?.events
                       ? ["IPv4 down", "IPv6 down"]
                           .map(
