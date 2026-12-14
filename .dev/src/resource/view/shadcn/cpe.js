@@ -439,17 +439,36 @@ function carrierTable(data) {
           "display:grid;grid-template-columns:1fr .8fr .75fr 1.2fr 1.8fr;gap:4px;align-items:center",
       },
       row.map((v, i) =>
-        E(
-          index && i ? "strong" : "span",
-          {
-            class: index ? "" : "cpe-muted",
-            style:
-              "text-align:" +
-              (i === 0 ? "left" : i === 4 ? "right" : "center") +
-              ";overflow-wrap:anywhere",
-          },
-          v,
-        ),
+        i === 4
+          ? E(
+              index ? "strong" : "span",
+              {
+                class: index ? "" : "cpe-muted",
+                style:
+                  "display:grid;justify-self:end;width:max-content;grid-template-columns:auto auto 4.5ch;gap:.25em;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums",
+              },
+              v
+                .split(" / ")
+                .flatMap((speed, j) => [
+                  ...(j ? [E("span", {}, "/")] : []),
+                  E(
+                    "span",
+                    { style: j ? "text-align:left" : "text-align:right" },
+                    j && speed === "—" ? "\u00a0\u00a0—" : speed,
+                  ),
+                ]),
+            )
+          : E(
+              index && i ? "strong" : "span",
+              {
+                class: index ? "" : "cpe-muted",
+                style:
+                  "text-align:" +
+                  (i === 0 ? "left" : i === 4 ? "right" : "center") +
+                  ";overflow-wrap:anywhere",
+              },
+              v,
+            ),
       ),
     ),
   );
