@@ -1,5 +1,6 @@
 "use strict";
 "require view";
+"require ui";
 "require rpc";
 "require uci";
 "require poll";
@@ -334,7 +335,7 @@ function fields(data) {
   });
   return out;
 }
-function carrierValues(data, key) {
+function carrierValues(data, key, keepSlots = false) {
   var items = (data || {}).modem_info || [];
   function values(name) {
     return items
@@ -348,13 +349,16 @@ function carrierValues(data, key) {
             return { value: value.trim(), extra: item.extra_info || "" };
           })
           .filter(function (part) {
-            return /\d/.test(part.value);
+            return keepSlots || /\d/.test(part.value);
           });
       });
   }
   var primary = values(key);
   // Some modems already include all carriers in the base field.
-  return primary.length > 1 ? primary : primary.concat(values(key + " (CA)"));
+  const extra = values(key + " (CA)");
+  if (keepSlots && !primary.length && extra.length)
+    primary.push({ value: "", extra: "" });
+  return primary.length > 1 ? primary : primary.concat(extra);
 }
 function bandwidth(data, direction) {
   return (
@@ -365,11 +369,12 @@ function bandwidth(data, direction) {
       .join("+") || "—"
   );
 }
-function bands(data) {
+function bands(data, keepSlots = false) {
   var mode = fields(data).network_mode || "";
   return (
-    carrierValues(data, "Band")
+    carrierValues(data, "Band", keepSlots)
       .map(function (part) {
+        if (!/\d/.test(part.value)) return "—";
         if (/^[nBb]\d/.test(part.value)) return part.value;
         var rat = part.extra || mode;
         return (
@@ -387,6 +392,66 @@ function carrierIds(data, key) {
         return part.value;
       })
       .join(" + ") || "—"
+  );
+}
+function carrierRows(data) {
+  const column = (key) =>
+    carrierValues(data, key, true).map((part) =>
+      /\d/.test(part.value) ? part.value : "—",
+    );
+  const band = bands(data, true).split(" / "),
+    pci = column("Physical Cell ID"),
+    nr = column("ARFCN"),
+    lte = column("EARFCN"),
+    dl = column("DL Bandwidth"),
+    ul = column("UL Bandwidth");
+  const count = Math.max(
+    ...[band, pci, nr, lte, dl, ul].map((col) => col.length),
+  );
+  const rows = [
+    [
+      "载波",
+      "频段",
+      "PCI",
+      lte.length ? (nr.length ? "频点" : "EARFCN") : "ARFCN",
+      "下行 / 上行",
+    ],
+  ];
+  for (let i = 0; i < count; i++) {
+    const freq = nr[i] && nr[i] !== "—" ? nr[i] : lte[i];
+    rows.push([
+      i ? (count > 2 ? "辅载波 " + i : "辅载波") : "主载波",
+      band[i] || "—",
+      pci[i] || "—",
+      freq || "—",
+      (dl[i] || "—") + " / " + (ul[i] || "—"),
+    ]);
+  }
+  return rows;
+}
+function carrierTable(data) {
+  return carrierRows(data).map((row, index) =>
+    E(
+      "div",
+      {
+        class: "cpe-detail",
+        style:
+          "display:grid;grid-template-columns:1fr .8fr .75fr 1.2fr 1.8fr;gap:4px;align-items:center",
+      },
+      row.map((v, i) =>
+        E(
+          index && i ? "strong" : "span",
+          {
+            class: index ? "" : "cpe-muted",
+            style:
+              "text-align:" +
+              (i === 0 ? "left" : i === 4 ? "right" : "center") +
+              ";overflow-wrap:anywhere",
+          },
+          v,
+        ),
+      ),
+    ),
   );
 }
 function isp(v, mcc, mnc) {
@@ -540,6 +605,26 @@ function releasePointerFocus(event) {
   if (event.detail > 0) event.currentTarget.blur();
 }
 
+var getArchives = rpc.declare({
+  object: "cpe.archive",
+  method: "list",
+  params: ["modem"],
+});
+var setArchive = rpc.declare({
+  object: "cpe.archive",
+  method: "set",
+  params: ["modem", "contact", "marker", "previous"],
+});
+var getQuality = rpc.declare({
+  object: "cpe.health",
+  method: "sample",
+  params: ["modem"],
+});
+var getEvents = rpc.declare({
+  object: "cpe.health",
+  method: "events",
+  params: ["modem"],
+});
 function smsPreview() {
   var marking = new Set();
   var contactNotes = Object.create(null);
@@ -548,7 +633,24 @@ function smsPreview() {
   var expanded = false;
   var actionSender = null;
   var deleting = false;
-  var archived = new Set();
+  var archived = new Map(),
+    archiveVersion = 0,
+    showArchived = false;
+  var manage = E(
+    "button",
+    {
+      type: "button",
+      class: "topbar-icon-btn",
+      title: "已归档会话",
+      "aria-label": "已归档会话",
+      click: function () {
+        showArchived = !showArchived;
+        actionSender = null;
+        render();
+      },
+    },
+    icon("archive"),
+  );
   var archiveKey = "shadcn-cpe-sms-archive:";
   var modemId = null,
     activeSender = null,
@@ -842,6 +944,7 @@ function smsPreview() {
     .querySelector(".cpe-card-heading")
     .append(
       E("div", { class: "flex items-center gap-1" }, [
+        manage,
         compose,
         expandButton,
         toggle,
@@ -1090,14 +1193,28 @@ function smsPreview() {
   }
 
   var state = "正在读取短信…";
-  function archiveConversation(sender) {
-    archived.add(sender);
-    try {
-      localStorage.setItem(
-        archiveKey + modemId,
-        JSON.stringify(Array.from(archived)),
+  function marker(m) {
+    return JSON.stringify([m.id, m.timestamp, m.received_at, m.type]);
+  }
+  async function archiveConversation(sender, restore = false, previous = "") {
+    var id = modemId,
+      latest = messages.find((m) => address(m) === sender);
+    if (!latest && !restore) return;
+    archiveVersion++;
+    var result = await safe(
+      setArchive(id, sender, restore ? "" : marker(latest), previous),
+    );
+    if (id !== modemId) return;
+    archiveVersion++;
+    if (!result?.entries) {
+      ui.addNotification(
+        null,
+        E("p", {}, result?.error || "归档保存失败"),
+        "error",
       );
-    } catch {}
+      return;
+    }
+    archived = new Map(Object.entries(result.entries));
     actionSender = null;
     render();
   }
@@ -1311,6 +1428,12 @@ function smsPreview() {
   }
 
   function render() {
+    if (!archived.size) showArchived = false;
+    manage.hidden = !archived.size;
+    manage.style.display = archived.size ? "" : "none";
+    manage.setAttribute("aria-pressed", String(showArchived));
+    manage.title = showArchived ? "返回快捷短信" : "已归档会话";
+    manage.setAttribute("aria-label", manage.title);
     compose.disabled = !modemId;
     var label = visible ? "隐藏短信内容" : "显示短信内容";
     toggle.setAttribute("aria-label", label);
@@ -1324,7 +1447,7 @@ function smsPreview() {
     var unreadTotal = 0;
     messages.forEach(function (message) {
       var contact = address(message);
-      if (archived.has(contact)) return;
+      if (archived.has(contact) !== showArchived) return;
       if (contact && !latestBySender.has(contact))
         latestBySender.set(contact, message);
       if (
@@ -1337,7 +1460,11 @@ function smsPreview() {
       }
     });
     unreadBadge.hidden = !!state;
-    unreadBadge.textContent = unreadTotal ? "未读 " + unreadTotal : "全部已读";
+    unreadBadge.textContent = showArchived
+      ? "已归档 " + latestBySender.size
+      : unreadTotal
+        ? "未读 " + unreadTotal
+        : "全部已读";
     var incoming = Array.from(latestBySender.values());
     expandButton.disabled = incoming.length <= previewLimit;
     if (expandButton.disabled) expanded = false;
@@ -1390,27 +1517,58 @@ function smsPreview() {
           details.push(
             E("span", { class: "cpe-muted" }, String(message.content || "")),
           );
+        const content = [
+          E(
+            "span",
+            { class: "cpe-conversation-icon", "aria-hidden": "true" },
+            icon(showArchived ? "archive" : "sms"),
+          ),
+          E("div", { class: "cpe-conversation-details" }, details),
+        ];
+        if (showArchived)
+          return E("div", { class: "cpe-sms-row" }, [
+            E(
+              "button",
+              {
+                type: "button",
+                style: "padding-right:7rem",
+                click: (event) => {
+                  releasePointerFocus(event);
+                  openConversation(sender);
+                },
+              },
+              content,
+            ),
+            E(
+              "div",
+              {
+                style:
+                  "position:absolute;right:.75rem;top:50%;transform:translateY(-50%)",
+              },
+              [
+                E(
+                  "button",
+                  {
+                    type: "button",
+                    class: "cbi-button",
+                    "aria-label": "取消归档 " + sender,
+                    click: () => archiveConversation(sender, true),
+                  },
+                  "取消归档",
+                ),
+              ],
+            ),
+          ]);
         return swipeConversation(
           sender,
-          E(
-            "button",
-            {
-              type: "button",
-            },
-            [
-              E(
-                "span",
-                { class: "cpe-conversation-icon", "aria-hidden": "true" },
-                icon("sms"),
-              ),
-              E("div", { class: "cpe-conversation-details" }, details),
-              E(
-                "span",
-                { class: "cpe-conversation-chevron", "aria-hidden": "true" },
-                "›",
-              ),
-            ],
-          ),
+          E("button", { type: "button" }, [
+            ...content,
+            E(
+              "span",
+              { class: "cpe-conversation-chevron", "aria-hidden": "true" },
+              "›",
+            ),
+          ]),
         );
       }),
     );
@@ -1431,11 +1589,9 @@ function smsPreview() {
       messages = [];
       expanded = false;
       actionSender = null;
-      archived = new Set();
-      try {
-        var saved = JSON.parse(localStorage.getItem(archiveKey + id));
-        if (Array.isArray(saved)) archived = new Set(saved);
-      } catch {}
+      archived = new Map();
+      showArchived = false;
+      archiveVersion++;
       state = id ? "正在读取短信…" : "未检测到可用模组";
       if (dialog.open) dialog.close();
       render();
@@ -1449,15 +1605,57 @@ function smsPreview() {
       !preview.isConnected
     )
       return;
-    var request = safe(smsService.listSms(id));
+    var version = archiveVersion;
+    var request = Promise.all([
+      safe(smsService.listSms(id)),
+      safe(getArchives(id)),
+    ]);
     pending = request;
-    request.then(function (result) {
+    request.then(function ([result, remote]) {
       if (pending !== request || !preview.isConnected) return;
       pending = false;
       var next = previewMessages(result);
+      var changed = false;
+      if (
+        remote?.entries &&
+        version === archiveVersion &&
+        Array.isArray(result?.conversations)
+      ) {
+        changed =
+          JSON.stringify(Object.fromEntries(archived)) !==
+          JSON.stringify(remote.entries);
+        archived = new Map(Object.entries(remote.entries));
+        var newest = new Map();
+        for (var m of next)
+          if (!newest.has(address(m))) newest.set(address(m), m);
+        for (var [contact, old] of archived) {
+          if (newest.has(contact) && marker(newest.get(contact)) !== old) {
+            archived.delete(contact);
+            changed = true;
+            archiveConversation(contact, true, old);
+          }
+        }
+        try {
+          var legacy = JSON.parse(localStorage.getItem(archiveKey + id));
+          if (Array.isArray(legacy)) {
+            localStorage.removeItem(archiveKey + id);
+            for (var sender of legacy)
+              if (
+                !remote.entries[sender] &&
+                newest.has(sender) &&
+                newest.get(sender).is_read !== false
+              ) {
+                messages = next;
+                changed = true;
+                archiveConversation(sender);
+              }
+          }
+        } catch {}
+      }
       var nextState =
         result && Array.isArray(result.conversations) ? "" : "暂时无法读取短信";
       if (
+        !changed &&
         nextState === state &&
         JSON.stringify(next) === JSON.stringify(messages)
       )
@@ -1475,6 +1673,7 @@ function smsPreview() {
 }
 function icon(name) {
   var paths = {
+    swap: ["M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4"],
     signal: ["M4 18v3M9 13v8M14 8v13M19 3v18"],
     antenna: [
       "M12 9v13M8 22h8M8 3a7 7 0 0 0 0 10M16 3a7 7 0 0 1 0 10M4 1a11 11 0 0 0 0 14M20 1a11 11 0 0 1 0 14",
@@ -1564,6 +1763,73 @@ var interfaceDump = rpc.declare({
   expect: { interface: [] },
 });
 
+function durationText(sec) {
+  if (sec == null) return "—";
+  return (
+    (sec >= 86400 ? Math.floor(sec / 86400) + " 天 " : "") +
+    (sec >= 3600 ? Math.floor((sec % 86400) / 3600) + " 小时 " : "") +
+    (sec >= 60 ? Math.floor((sec % 3600) / 60) + " 分钟" : sec + " 秒")
+  );
+}
+function qualityStats(points) {
+  let valid = points.filter((p) => p[1] >= 0),
+    jitter = [],
+    sum = 0;
+  points.forEach(([t, v], i) => {
+    if (v < 0) return;
+    sum += v;
+    if (i && points[i - 1][1] >= 0 && t - points[i - 1][0] <= 8)
+      jitter.push(Math.abs(v - points[i - 1][1]));
+  });
+  return [
+    points.at(-1)?.[1] >= 0 ? points.at(-1)[1] : null,
+    valid.length ? sum / valid.length : null,
+    jitter.length ? jitter.reduce((a, b) => a + b, 0) / jitter.length : null,
+    points.length
+      ? (100 * (points.length - valid.length)) / points.length
+      : null,
+  ];
+}
+function trendGraph(
+  points,
+  now,
+  seconds,
+  label,
+  min = 0,
+  gap = 8,
+  markTimeouts = false,
+) {
+  let svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 720 215");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", label);
+  svg.style.width = "100%";
+  function path(d, cls) {
+    let line = document.createElementNS(svg.namespaceURI, "path");
+    line.setAttribute("class", cls);
+    line.setAttribute("d", d);
+    svg.appendChild(line);
+  }
+  let max = Math.max(min + 1, ...points.map((p) => p[1]));
+  for (let y of [10, 60, 110, 160, 210])
+    path("M0 " + y + "H720", "cpe-gridline");
+  let d = "",
+    last = null;
+  for (let [t, v] of points) {
+    let x = 2 + 716 * (1 - (now - t) / seconds);
+    if (v < 0 && markTimeouts) {
+      path("M" + x + " 190v20", "cpe-line tx");
+      last = null;
+      continue;
+    }
+    let y = 210 - (200 * (v - min)) / (max - min);
+    d += (last != null && t - last <= gap ? "L" : "M") + x + " " + y + "h0.8";
+    last = t;
+  }
+  path(d, "cpe-line rx");
+  return svg;
+}
 function createDetailDrawer(titleId) {
   var title = E("h3", { id: titleId });
   var body = E("div", { class: "cpe-cellular-body", "aria-live": "polite" });
@@ -2259,8 +2525,35 @@ return view.extend({
           thresholdSubEl.textContent = "未设置阈值";
         }
       }
+      var modeTitle = E("span", {}, "实时流量");
+      var switchMode = E(
+        "button",
+        {
+          type: "button",
+          class: "topbar-icon-btn",
+          style:
+            "width:24px;height:24px;align-self:center;margin-left:6px;padding:0;position:relative;top:1px",
+          title: "切换到网络质量",
+          "aria-label": "切换到网络质量",
+          click: function (event) {
+            releasePointerFocus(event);
+            qualityMode = !qualityMode;
+            modeTitle.textContent = qualityMode ? "网络质量" : "实时流量";
+            switchMode.title = qualityMode
+              ? "切换到实时流量"
+              : "切换到网络质量";
+            switchMode.setAttribute("aria-label", switchMode.title);
+            original.forEach((n) => (n.hidden = qualityMode));
+            panel.hidden = !qualityMode;
+            pauseBtn.hidden = qualityMode;
+            hideTooltip();
+            drawQuality();
+          },
+        },
+        icon("swap"),
+      );
       var cardEl = card(
-        "实时流量",
+        [modeTitle, switchMode],
         [
           E("div", { class: "cpe-speeds" }, [rxM, txM, quotaEl, ifM]),
           chart,
@@ -2299,6 +2592,7 @@ return view.extend({
                   reveal: true,
                 };
               range = entry[0];
+              drawQuality();
               try {
                 localStorage.setItem(rangeKey, range);
               } catch (_) {}
@@ -2362,6 +2656,79 @@ return view.extend({
           E("div", { class: "cpe-range-controls" }, [pauseBtn, rangeTabs]),
         );
 
+      var qualityMode = false,
+        qualityData = null;
+      var original = Array.from(cardEl.children).slice(1);
+      var panel = E("div", { hidden: "" });
+      cardEl.append(panel);
+      function drawQuality() {
+        if (!qualityMode) return;
+        var now = qualityData?.now,
+          seconds = parseInt(range) * 60;
+        var points = (qualityData?.samples || []).filter(
+          (p) => now - p[0] <= seconds,
+        );
+        var values = qualityStats(points);
+        var stale = !points.length || now - points.at(-1)[0] > 8;
+        if (stale) values[0] = null;
+        var labels = ["当前延迟", "平均延迟", "抖动", "丢包率"];
+        panel.replaceChildren(
+          E(
+            "div",
+            {
+              class: "cpe-speeds",
+              style: "grid-template-columns:repeat(auto-fit,minmax(100px,1fr))",
+            },
+            labels.map((l, i) =>
+              metric(
+                l,
+                values[i] == null
+                  ? i === 0 && !stale
+                    ? "超时"
+                    : "—"
+                  : values[i].toFixed(1),
+                i === 3 ? "%" : "ms",
+              ),
+            ),
+          ),
+          trendGraph(
+            points,
+            now,
+            seconds,
+            "延迟走势，竖线表示探测超时",
+            0,
+            8,
+            true,
+          ),
+          E("div", { class: "cpe-time-axis" }, [
+            E("span", {}, rangeLabels[range] + "前"),
+            E("span", {}, "现在"),
+          ]),
+          E("div", { class: "cpe-chart-caption" }, [
+            E(
+              "span",
+              {},
+              points.length
+                ? "223.5.5.5 · " +
+                    points.length +
+                    " 次探测 · 超时 " +
+                    points.filter((p) => p[1] < 0).length +
+                    " 次"
+                : qualityData?.samples
+                  ? "等待首次探测…"
+                  : "暂无探测数据",
+            ),
+            E(
+              "span",
+              {},
+              "峰值 " +
+                Math.max(0, ...points.map((p) => p[1])).toFixed(1) +
+                " ms",
+            ),
+          ]),
+        );
+      }
+      cardEl.querySelector(".cpe-card-heading").style.flexWrap = "wrap";
       var lastMaxTxt = "",
         lastMidTxt = "",
         lastCapTxt = "",
@@ -2681,6 +3048,10 @@ return view.extend({
           lastStartSecond = null;
           geometryHistory = null;
         },
+        setQuality(data) {
+          qualityData = data;
+          drawQuality();
+        },
         setQuota: setQuota,
         start: function () {
           if (started) return;
@@ -2872,6 +3243,7 @@ return view.extend({
     window.setTimeout(loadNatStatus, 0);
     var connectionDialog = connections.create();
     var cellularDrawer = cellular.create();
+    var timeline = createDetailDrawer("cpe-events");
     var interfaceDrawer = createInterfaceDrawer();
     var clientDrawer = createClientDrawer(connectionDialog);
     var wirelessDrawer = createWirelessDrawer();
@@ -2904,6 +3276,7 @@ return view.extend({
       sms.dialog,
       connectionDialog.dialog,
       cellularDrawer.dialog,
+      timeline.dialog,
       interfaceDrawer.dialog,
       clientDrawer.dialog,
       wirelessDrawer.dialog,
@@ -2914,6 +3287,8 @@ return view.extend({
         cpuPercent = cpuUsage(previousCpu, currentCpu);
         previousCpu = currentCpu;
       }
+      var health = r[10];
+
       var countText = String(r[6] == null ? "" : r[6]).trim();
       var connectionCount = /^\d+$/.test(countText) ? Number(countText) : null;
       var neighborResult = r[7];
@@ -3057,6 +3432,18 @@ return view.extend({
         name = String(
           b.name || (section && section.name) || "未发现模组",
         ).toUpperCase();
+      liveSpeed.setQuality(health);
+      var probes =
+        health?.samples?.filter((p) => health.now - p[0] <= 14) || [];
+      var warning =
+        probes.length >= 3 && probes.slice(-3).every((p) => p[1] === -1);
+      var online = health?.uptime ?? monitoredNetwork?.getUptime?.();
+      if (health?.addressed === false) connected = false;
+      var retrying =
+        !connected &&
+        health?.retryAge != null &&
+        health.retryAge >= 0 &&
+        health.retryAge < 30;
       var hero = E("section", { class: "cpe-card cpe-hero" }, [
         E("div", { class: "cpe-identity" }, [
           E("div", { class: "cpe-identity-row" }, [
@@ -3080,8 +3467,16 @@ return view.extend({
         ]),
         E(
           "span",
-          { class: "cpe-status " + (connected ? "is-online" : "") },
-          connected ? "● 蜂窝已连接" : "○ 蜂窝未连接",
+          { class: "cpe-status " + (connected && !warning ? "is-online" : "") },
+          connected
+            ? warning
+              ? "○ IPv4 探测异常"
+              : "● 蜂窝已连接"
+            : retrying
+              ? "○ 刚触发重拨"
+              : !loaded || !b.connect_status
+                ? "○ 状态待确认"
+                : "○ 蜂窝未连接",
         ),
         E("div", { class: "cpe-hero-meta" }, [
           detail("运营商", isp(s.ISP, c.MCC, c.MNC)),
@@ -3142,22 +3537,7 @@ return view.extend({
               ]);
             }),
           ),
-          detail(
-            carrierValues(r[5], "Band").length > 1
-              ? "主载波频段 / 聚合载波"
-              : "频段",
-            bands(r[5]),
-          ),
-          detail(
-            c.EARFCN && !c.ARFCN ? "PCI / EARFCN" : "PCI / ARFCN",
-            carrierIds(r[5], "Physical Cell ID") +
-              " / " +
-              carrierIds(r[5], c.ARFCN ? "ARFCN" : "EARFCN"),
-          ),
-          detail(
-            "下行带宽 / 上行带宽",
-            bandwidth(r[5], "DL") + " / " + bandwidth(r[5], "UL"),
-          ),
+          ...carrierTable(r[5]),
           E("div", { class: "cpe-sensor-row" }, [
             detail("温度", b.temperature),
             detail("电压", b.voltage),
@@ -3165,7 +3545,15 @@ return view.extend({
         ],
         "cpe-signals",
       );
-      if (loaded) cellularDrawer.update(r[6], r[5], name);
+      if (loaded)
+        cellularDrawer.update(
+          r[6],
+          r[5],
+          name,
+          b,
+          modemCache?.time,
+          trendGraph,
+        );
       signals.querySelector(".cpe-card-heading").append(
         E(
           "button",
@@ -3340,6 +3728,94 @@ return view.extend({
           ),
         );
       });
+      var uptimeCard = stats.children[3];
+      uptimeCard.querySelector("small").replaceChildren(
+        E(
+          "button",
+          {
+            type: "button",
+            class: "cpe-connections-trigger",
+            click: async function (event) {
+              releasePointerFocus(event);
+              timeline.title.textContent = "运行记录";
+              timeline.body.replaceChildren(E("p", {}, "正在读取…"));
+              timeline.dialog.showModal();
+              var data = id ? await safe(getEvents(id)) : null;
+              if (id !== selected || !timeline.dialog.open) return;
+              var events = (data?.events || [])
+                .reverse()
+                .map((line) => line.split("|"));
+              var labels = {
+                "IPv4 up": "IPv4 接口已连接",
+                "IPv4 down": "IPv4 接口已断开",
+                "IPv6 up": "IPv6 接口已连接",
+                "IPv6 down": "IPv6 接口已断开",
+                retry: "双栈无可用地址，Watchdog 发起重拨",
+                failed: "重拨命令失败",
+              };
+              var clock = (t) =>
+                new Date(t).toLocaleString("zh-CN", { hour12: false });
+              var rows = events.map(([when, key]) => [
+                when,
+                labels[key] || key,
+              ]);
+              if (sys.uptime != null)
+                rows.push([
+                  clock(Date.now() - sys.uptime * 1000),
+                  "系统启动（估算）",
+                ]);
+              timeline.body.replaceChildren(
+                timeline.section("运行概况 · 次数按现存日志统计", [
+                  ["系统运行", durationText(sys.uptime)],
+                  [
+                    "今日 IPv4 断开 / IPv6 断开",
+                    data?.events
+                      ? ["IPv4 down", "IPv6 down"]
+                          .map(
+                            (k) =>
+                              events.filter(
+                                ([when, key]) =>
+                                  key === k && when.startsWith(data.today),
+                              ).length,
+                          )
+                          .join(" / ")
+                      : "—",
+                  ],
+                  [
+                    "今日自动重拨",
+                    data?.events
+                      ? String(
+                          events.filter(
+                            ([when, key]) =>
+                              key === "retry" && when.startsWith(data.today),
+                          ).length,
+                        )
+                      : "—",
+                  ],
+                  ["蜂窝接口在线", connected ? durationText(online) : "—"],
+                  [
+                    "日志内重拨次数",
+                    data?.events
+                      ? String(events.filter((e) => e[1] === "retry").length)
+                      : "—",
+                  ],
+                ]),
+                timeline.section("最近事件 · 仅限现存系统日志", rows),
+                E(
+                  "p",
+                  { class: "cpe-muted" },
+                  !data?.events
+                    ? "无法读取接口日志"
+                    : events.length
+                      ? ""
+                      : "暂无接口变化或重拨记录",
+                ),
+              );
+            },
+          },
+          "查看运行记录 →",
+        ),
+      );
       var connectionCard = stats.children[1];
       connectionCard.classList.add("cpe-connections-card");
       connectionCard.querySelector("small").replaceWith(
@@ -3567,6 +4043,7 @@ return view.extend({
         safe(fs.exec("/sbin/ip", ["-j", "neigh", "show"])),
         safe(fs.read("/proc/stat")),
         safe(wireless.load()),
+        id && !document.hidden ? safe(getQuality(id)) : null,
       ]).then(function (r) {
         if (ticket !== generation || !root.isConnected) return;
         paint(r, id, true);

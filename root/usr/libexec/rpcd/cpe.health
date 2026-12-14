@@ -1,0 +1,53 @@
+#!/bin/sh
+# Only probe the configured cellular device. Never wait for ICMP in rpcd.
+case "$1" in
+list) echo '{"sample":{"modem":"string"},"events":{"modem":"string"}}'; exit;;
+call) read -r input
+ id=$(printf '%s' "$input" | jsonfilter -e '@.modem')
+ case "$id" in ''|*[!a-zA-Z0-9_]*) echo '{}'; exit;; esac
+ dev=$(uci -q get "qmodem.$id.network")
+ case "$dev" in ''|*[!a-zA-Z0-9_.-]*|-*) echo '{}'; exit;; esac;;
+*) exit 1;;
+esac
+if [ "$2" = events ]; then
+ logread | awk -v id="$id" '
+ /qmodem_redial_watchdog/ && index($0,": " id " ") {print substr($0,1,24) "|" ($0~/failed/?"failed":"retry")}
+ /netifd: Interface/ && (index($0,"\047" id "\047") || index($0,"\047" id "v6\047")) && /is now (up|down)/ {print substr($0,1,24) "|" (index($0,id "v6")?"IPv6":"IPv4") " " ($0~/is now up/?"up":"down")}' | tail -80 | jq -Rs --arg today "$(date '+%a %b %e')" '{today:$today,events:split("\n")|map(select(length>0))}'
+ exit
+fi
+umask 077
+dir=/tmp/cpe-health
+mkdir -p "$dir" || exit 1
+file="$dir/$id"
+now=$(date +%s)
+if [ -d "/sys/class/net/$dev" ] && [ "$2" = sample ]; then
+ (
+ flock -n 9 || exit
+ last=$(tail -1 "$file" 2>/dev/null | cut -d' ' -f1)
+ [ "$now" -lt "$((${last:-0} + 3))" ] && [ "$now" -ge "${last:-0}" ] && exit
+ result=$(ping -I "$dev" -c 1 -W 1 223.5.5.5)
+ ms=$(printf '%s\n' "$result" | sed -n 's/.*time[=<]\([0-9.]*\) ms.*/\1/p')
+ if [ -z "$ms" ]; then
+   ms=-1
+   ping -I "$dev" -c 1 -W 1 119.29.29.29 && ms=-2
+ fi
+ printf '%s %s\n' "$now" "$ms" >> "$file"
+ if [ "$(wc -l < "$file")" -gt 330 ]; then
+   tail -305 "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+ fi
+ ) 9>"$file.lock" </dev/null >/dev/null 2>&1 &
+fi
+retry=null
+if [ -s "/var/run/qmodem/redial-watchdog/$id.last" ]; then
+ read -r last </var/run/qmodem/redial-watchdog/"$id".last
+ read -r up _ </proc/uptime
+ case "$last" in ''|*[!0-9]*) ;; *) retry=$((${up%%.*} - last));; esac
+fi
+status=$(ubus call network.interface dump | jq -c --arg id "$id" --argjson retry "$retry" '
+ [.interface[] | select(.interface==$id or .interface==($id+"v6"))] as $nets |
+ {retryAge:$retry,uptime:([$nets[]|select(.up)|.uptime]|max),addressed:(if ($nets|length)==0 then null else any($nets[]; .up and (((.["ipv4-address"]//[])+(.["ipv6-address"]//[]))|length>0)) end)}')
+[ -n "$status" ] || status='{}'
+[ "$status" = '{}' ] && status='{"uptime":null}'
+echo "${status%?},"'"samples":['
+awk -v now="$now" 'NF==2 && $1>=now-900 && $1<=now && $2~/^-?[0-9]+(\.[0-9]+)?$/ {printf "%s[%d,%s]",sep,$1,$2;sep=","}' "$file" 2>/dev/null
+echo '],"now":' "$now" '}'

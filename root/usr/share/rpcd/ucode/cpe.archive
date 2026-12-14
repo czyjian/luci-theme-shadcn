@@ -1,0 +1,26 @@
+'use strict';
+import { readfile, writefile, rename, chmod } from 'fs';
+const path = '/etc/cpe-sms-archive.json';
+function load() {
+    let value = json(readfile(path) || '{}');
+    return type(value) == 'object' ? value : {};
+}
+return { 'cpe.archive': {
+    list: { args: { modem: '' }, call: function(req) {
+        return { entries: load()[req.args.modem] || {} };
+    } },
+    set: { args: { modem: '', contact: '', marker: '', previous: '' }, call: function(req) {
+        let a = req.args;
+        if (!match(a.modem, /^[a-zA-Z0-9_]{1,64}$/) || !length(a.contact) || length(a.contact)>100 || length(a.marker)>160)
+            return { error: '无效的归档参数' };
+        let data = load(), entries = data[a.modem] || {};
+        if (length(a.previous) && entries[a.contact] != a.previous) return { entries };
+        if (length(a.marker)) entries[a.contact] = a.marker;
+        else delete entries[a.contact];
+        data[a.modem] = entries;
+        let body = sprintf('%J', data);
+        if (writefile(path + '.tmp', body) != length(body) || !chmod(path + '.tmp', 0600) || !rename(path + '.tmp', path))
+            return { error: '无法保存归档' };
+        return { entries };
+    } }
+} };

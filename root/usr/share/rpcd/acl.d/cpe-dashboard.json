@@ -1,0 +1,9 @@
+{
+  "cpe-dashboard": {
+    "description": "Cellular quality, interface events and SMS archives",
+    "read": {
+      "ubus": { "cpe.health": ["sample", "events"], "cpe.archive": ["list"] }
+    },
+    "write": { "ubus": { "cpe.archive": ["set"] } }
+  }
+}

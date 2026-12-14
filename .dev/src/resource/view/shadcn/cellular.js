@@ -105,31 +105,154 @@ function create() {
         : E("p", { class: "cpe-muted" }, "暂时无法读取此项信息"),
     ]);
   }
+  var history = [],
+    cellKey = "",
+    since = 0,
+    switched = 0,
+    graph,
+    track = "RSRP";
+  var fields = ["RSRP", "RSRQ", "SINR", "温度", "电压"];
+  function trends() {
+    var tabs = E(
+      "div",
+      { style: "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px" },
+      fields.map((k) =>
+        E(
+          "button",
+          {
+            type: "button",
+            class: "cbi-button" + (track === k ? " cbi-button-action" : ""),
+            "aria-pressed": String(track === k),
+            click: () => {
+              track = k;
+              render();
+            },
+          },
+          k,
+        ),
+      ),
+    );
+    var now = Date.now() / 1000;
+    var points = history
+      .filter((r) => now - r.time <= 900 && Number.isFinite(r[track]))
+      .map((r) => [r.time, r[track]]);
+    var unit = { 温度: "℃", 电压: "mV", RSRP: "dBm" }[track] || "dB";
+    var children = [E("h4", {}, "最近 15 分钟 · 本页采样"), tabs];
+    if (points.length >= 2) {
+      var values = points.map((p) => p[1]),
+        min = Math.min(...values),
+        max = Math.max(...values);
+      var plot = graph(
+        points,
+        now,
+        900,
+        track,
+        min - Math.max(1, (max - min) * 0.15),
+        20,
+      );
+      plot.style.height = "110px";
+      children.push(
+        plot,
+        E(
+          "p",
+          { class: "cpe-muted" },
+          "最低 " +
+            min +
+            " · 最高 " +
+            max +
+            " · 最近 " +
+            values.at(-1) +
+            " " +
+            unit,
+        ),
+      );
+    } else
+      children.push(
+        E(
+          "p",
+          { class: "cpe-muted" },
+          points.length ? "等待下一次采样…" : "暂无有效数据",
+        ),
+      );
+    return E("section", {}, children);
+  }
   function render() {
     if (!current) {
       body.replaceChildren(E("p", { class: "cpe-muted" }, "正在读取模组信息…"));
       return;
     }
     var scroll = body.scrollTop;
-    var groups = [];
-    rows(current.cell).forEach(function (item) {
-      var group = groups[groups.length - 1];
-      if (!group || group.extra !== item.extra) {
-        group = { extra: item.extra, items: [] };
-        groups.push(group);
+    var general = [],
+      carriers = [],
+      counts = {};
+    var items = rows(current.cell);
+    (current.cell?.modem_info || []).forEach((raw, i) => {
+      var key = String(raw.key || "").replace(/ \(CA\)$/, "");
+      if (
+        ![
+          "Band",
+          "Physical Cell ID",
+          "ARFCN",
+          "EARFCN",
+          "UL Bandwidth",
+          "DL Bandwidth",
+          "RSRP",
+          "RSRQ",
+          "SINR",
+          "RSSI",
+        ].includes(key)
+      ) {
+        general.push(items[i]);
+        return;
       }
-      group.items.push({ label: item.label, value: item.value, extra: "" });
+      var ca = / \(CA\)$/.test(raw.key);
+      var start = ca ? counts[key] || 1 : 0;
+      var parts = String(raw.value ?? "—").split(/\s*[/+]\s*/);
+      parts.forEach((v, j) => {
+        var idx = start + j;
+        var group = (carriers[idx] ??= {
+          items: [],
+          extra: raw.extra_info || "",
+        });
+        group.items.push({
+          label: items[i].label,
+          value:
+            key === "Band" && /^\d+$/.test(v)
+              ? (/NR|5G/i.test(raw.extra_info)
+                  ? "n"
+                  : /LTE|4G/i.test(raw.extra_info)
+                    ? "B"
+                    : "") + v
+              : parts.length === 1
+                ? items[i].value
+                : v,
+        });
+      });
+      counts[key] = start + parts.length;
     });
+    if (since)
+      general.push({
+        label: "本页连续观测",
+        value: Math.floor((Date.now() - since) / 60000) + " 分钟",
+      });
+    if (switched)
+      general.push({
+        label: "上次观测到小区切换",
+        value: new Date(switched).toLocaleTimeString(),
+      });
     body.replaceChildren(
       section("SIM 信息", rows(current.sim)),
-      ...(groups.length
-        ? groups.map(function (group) {
-            return section(
-              "网络信息" + (group.extra ? " · " + group.extra : ""),
-              group.items,
-            );
-          })
-        : [section("网络信息", [])]),
+      section("网络信息", general),
+      ...carriers
+        .filter(Boolean)
+        .map((g, i) =>
+          section(
+            (i ? "辅载波 SCC" + i : "主载波 PCC") +
+              (g.extra ? " · " + g.extra : ""),
+            g.items,
+          ),
+        ),
+      trends(),
     );
     body.scrollTop = scroll;
   }
@@ -151,12 +274,43 @@ function create() {
       render();
       dialog.showModal();
     },
-    update: function (sim, cell, title) {
+    update: function (sim, cell, title, base, stamp, draw) {
+      graph = draw;
+      if (stamp && stamp !== history.at(-1)?.stamp) {
+        var info = Object.fromEntries(
+          (cell?.modem_info || []).map((x) => [x.key, x.value]),
+        );
+        var key = info["Cell ID"]
+          ? [info.MCC, info.MNC, info.TAC, info["Cell ID"]].join(":")
+          : "";
+        if (!key || stamp - (history.at(-1)?.stamp || 0) > 30000) {
+          since = 0;
+          cellKey = "";
+        }
+        if (key && key !== cellKey) {
+          if (cellKey) switched = stamp;
+          since = stamp;
+          cellKey = key;
+        }
+        history.push({
+          stamp,
+          time: stamp / 1000,
+          RSRP: parseFloat(info.RSRP),
+          RSRQ: parseFloat(info.RSRQ),
+          SINR: parseFloat(info.SINR),
+          温度: parseFloat(base?.temperature),
+          电压: parseFloat(base?.voltage),
+        });
+        history = history.filter((r) => stamp - r.stamp <= 900000);
+      }
       current = { sim: sim, cell: cell };
       name.textContent = title || "当前模组";
       if (dialog.open) render();
     },
     reset: function (title) {
+      history = [];
+      since = switched = 0;
+      cellKey = "";
       current = null;
       name.textContent = title || "正在读取模组信息…";
       if (dialog.open) render();

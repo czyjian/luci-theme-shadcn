@@ -5,10 +5,10 @@ const source = readFileSync(
   new URL("../src/resource/view/shadcn/cpe.js", import.meta.url),
   "utf8",
 );
-const { isp, bands, bandwidth, carrierIds } = new Function(
+const { isp, bands, bandwidth, carrierIds, carrierRows } = new Function(
   "rpc",
   source.slice(0, source.indexOf("return view.extend(")) +
-    "\nreturn { isp, bands, bandwidth, carrierIds };",
+    "\nreturn { isp, bands, bandwidth, carrierIds, carrierRows };",
 )({ declare: () => () => {} });
 const data = (entries) => ({
   modem_info: entries.map(([key, value, extra_info]) => ({
@@ -95,4 +95,32 @@ test("mainland PLMNs and common module aliases produce bilingual names", () => {
   assert.equal(isp("Unknown", "460", "00"), "Unknown");
   assert.equal(isp("310260"), "310260");
   assert.equal(isp("46099"), "46099");
+});
+
+test("dashboard keeps the missing secondary uplink separate from the primary", () => {
+  const rows = carrierRows(
+    data([
+      ["Band", "78", "NR"],
+      ["Band (CA)", "78", "CA-NR"],
+      ["ARFCN", "633984"],
+      ["ARFCN (CA)", "627264"],
+      ["DL Bandwidth", "100M"],
+      ["DL Bandwidth (CA)", "100M"],
+      ["UL Bandwidth", "100M"],
+    ]),
+  );
+  assert.deepEqual(rows[2], ["辅载波", "n78", "—", "627264", "100M / —"]);
+  assert.equal(rows[1][4], "100M / 100M");
+});
+
+test("number secondary carriers only when multiple secondaries exist", () => {
+  for (const count of [3, 4]) {
+    const rows = carrierRows(
+      data([["Band", Array(count).fill("78").join("/")]]),
+    );
+    assert.deepEqual(
+      rows.slice(1).map((row) => row[0]),
+      ["主载波", "辅载波 1", "辅载波 2", "辅载波 3"].slice(0, count),
+    );
+  }
 });

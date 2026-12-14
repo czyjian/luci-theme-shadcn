@@ -16,7 +16,8 @@ LUCI_MINIFY_CSS:=
 CONFIG_LUCI_CSSTIDY:=
 
 define ShadcnPrepareRpcPermissions
-	chmod 0755 $(PKG_BUILD_DIR)/root/usr/libexec/rpcd/shadcn.update \
+	chmod 0755 $(PKG_BUILD_DIR)/root/usr/libexec/rpcd/cpe.health \
+		$(PKG_BUILD_DIR)/root/usr/libexec/rpcd/shadcn.update \
 		$(PKG_BUILD_DIR)/root/usr/libexec/rpcd/shadcn.nat \
 		$(PKG_BUILD_DIR)/root/etc/uci-defaults/31_shadcn*-update
 endef
