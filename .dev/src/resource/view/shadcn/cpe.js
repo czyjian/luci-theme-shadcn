@@ -2588,6 +2588,27 @@ return view.extend({
           thresholdSubEl.textContent = "未设置阈值";
         }
       }
+      const chartModeKey = "shadcn.cpe.chartMode";
+      function setQualityMode(value) {
+        qualityMode = value;
+        qualityHover = null;
+        qualityClock = null;
+        qualityScale =
+          qualityScaleTime =
+          qualityLastTarget =
+          qualityTransition =
+            null;
+        modeTitle.textContent = qualityMode ? "网络质量" : "实时流量";
+        switchMode.title = qualityMode ? "切换到实时流量" : "切换到网络质量";
+        switchMode.setAttribute("aria-label", switchMode.title);
+        trafficPanel.style.visibility = qualityMode ? "hidden" : "";
+        trafficPanel.inert = qualityMode;
+        panel.style.visibility = qualityMode ? "" : "hidden";
+        panel.inert = !qualityMode;
+        updatePauseButton();
+        hideTooltip();
+        if (qualityData) drawQuality();
+      }
       var modeTitle = E("span", {}, "实时流量");
       var switchMode = E(
         "button",
@@ -2599,24 +2620,13 @@ return view.extend({
           title: "切换到网络质量",
           "aria-label": "切换到网络质量",
           click: function () {
-            qualityMode = !qualityMode;
-            qualityHover = null;
-            qualityClock = null;
-            qualityScale =
-              qualityScaleTime =
-              qualityLastTarget =
-              qualityTransition =
-                null;
-            modeTitle.textContent = qualityMode ? "网络质量" : "实时流量";
-            switchMode.title = qualityMode
-              ? "切换到实时流量"
-              : "切换到网络质量";
-            switchMode.setAttribute("aria-label", switchMode.title);
-            original.forEach((n) => (n.hidden = qualityMode));
-            panel.hidden = !qualityMode;
-            pauseBtn.hidden = qualityMode;
-            hideTooltip();
-            drawQuality();
+            setQualityMode(!qualityMode);
+            try {
+              localStorage.setItem(
+                chartModeKey,
+                qualityMode ? "quality" : "traffic",
+              );
+            } catch (_) {}
           },
         },
         icon("swap"),
@@ -2701,7 +2711,27 @@ return view.extend({
           ]),
         ],
       );
+      function updatePauseButton() {
+        const name = qualityMode ? "网络质量" : "实时流量";
+        const paused = qualityMode ? qualityPausedAt != null : rtPaused;
+        pauseBtn.setAttribute("aria-checked", String(!paused));
+        pauseBtn.setAttribute("aria-label", name + "刷新开关");
+        pauseBtn.title = (paused ? "继续" : "暂停") + name;
+        switchLabel.textContent = paused ? "暂停" : "实时";
+      }
       pauseBtn.addEventListener("click", function () {
+        if (qualityMode) {
+          if (qualityPausedAt == null) {
+            qualityPausedAt = performance.now();
+            pausedQualityData = qualityData;
+          } else {
+            qualityPausedAt = null;
+            pausedQualityData = null;
+          }
+          updatePauseButton();
+          drawQuality();
+          return;
+        }
         rtPaused = !rtPaused;
         pauseBtn.setAttribute("aria-checked", rtPaused ? "false" : "true");
         switchLabel.textContent = rtPaused ? "暂停" : "实时";
@@ -2729,31 +2759,64 @@ return view.extend({
 
       var qualityMode = false,
         qualityData = null;
-      var original = Array.from(cardEl.children).slice(1);
-      var panel = E("div", { hidden: "" });
-      cardEl.append(panel);
+      const [cardHeading, ...trafficContent] = Array.from(cardEl.children);
+      const trafficPanel = E(
+        "div",
+        { style: "grid-area:1/1;min-width:0" },
+        trafficContent,
+      );
+      var panel = E("div", {
+        style: "grid-area:1/1;min-width:0;visibility:hidden",
+        inert: "",
+      });
+      cardEl.replaceChildren(
+        cardHeading,
+        E("div", { style: "display:grid" }, [trafficPanel, panel]),
+      );
       var qualityHover = null,
         qualityClock = null;
       var qualityFrame = 0;
+      var qualityPlot, qualityPlotWrap, qualityChart;
+      var qualityPausedAt = null;
+      var pausedQualityData = null;
       var qualityScale = null;
       var qualityScaleTime = null;
       var qualityLastTarget = null;
       var qualityTransition = null;
       function drawQuality() {
         if (!qualityMode) return;
-        var now = qualityData?.now,
+        const displayedData =
+          qualityPausedAt == null ? qualityData : pausedQualityData;
+        var now = displayedData?.now,
           seconds = parseInt(range) * 60;
-        var samples = qualityData?.samples || [];
+        var samples = displayedData?.samples || [];
         var latestTime = samples.at(-1)?.[0];
         var plotSpan = seconds;
-        const frameTime = performance.now();
-        if (!qualityClock && Number.isFinite(now)) {
-          // Newer samples scroll into view from beyond the clipped right edge.
-          qualityClock = { time: now - 9, frameTime };
+        const frameTime = qualityPausedAt ?? performance.now();
+        if (Number.isFinite(now) && latestTime != null) {
+          const limit = samples.at(-2)?.[0] ?? latestTime;
+          const previous = qualityClock;
+          const current = previous
+            ? Math.min(
+                previous.limit,
+                previous.time + (frameTime - previous.frameTime) / 1000,
+              )
+            : now - 3;
+          // Carry the displayed position across redraws, including when it was waiting for a sample.
+          const restart = !previous || latestTime - previous.limit > 15;
+          qualityClock = {
+            time: Math.min(limit, restart ? now - 3 : current),
+            frameTime,
+            limit,
+          };
         }
+        const clock = qualityClock;
         const rightAt = (time) =>
-          qualityClock
-            ? qualityClock.time + (time - qualityClock.frameTime) / 1000
+          clock
+            ? Math.min(
+                clock.limit,
+                clock.time + (time - clock.frameTime) / 1000,
+              )
             : now;
         const plotEnd = rightAt(frameTime);
         var plotStart = plotEnd - plotSpan;
@@ -2767,7 +2830,7 @@ return view.extend({
           1,
           ...graphPoints.map(([, latency]) => latency),
         );
-        var plot = trendGraph(
+        const nextPlot = trendGraph(
           graphPoints,
           plotEnd,
           plotSpan,
@@ -2776,6 +2839,8 @@ return view.extend({
           8,
           true,
         );
+        const plot = (qualityPlot ??= nextPlot);
+        if (plot !== nextPlot) plot.replaceChildren(...nextPlot.childNodes);
         const guide = document.createElementNS(ns, "path");
         guide.setAttribute("class", "cpe-chart-guide");
         const dot = document.createElementNS(ns, "circle");
@@ -2787,10 +2852,18 @@ return view.extend({
           hidden: true,
           role: "status",
         });
-        const plotWrap = E("div", { style: "position:relative" }, [plot, tip]);
+        const plotWrap = (qualityPlotWrap ??= E(
+          "div",
+          { style: "position:relative" },
+          [plot],
+        ));
+        if (plotWrap.lastChild !== plot) plotWrap.lastChild.remove();
+        plotWrap.appendChild(tip);
         const ticks = [E("span"), E("span"), E("span")];
         const axis = chartAxis(ticks, "延迟刻度（ms）");
-        const qualityChart = E("div", { class: "cpe-chart" }, [axis, plotWrap]);
+        if (!qualityChart)
+          qualityChart = E("div", { class: "cpe-chart" }, [axis, plotWrap]);
+        else qualityChart.firstChild.replaceWith(axis);
         function updateQualityTicks(scale) {
           const labels = [scale.toFixed(1), (scale / 2).toFixed(1), "0"];
           ticks.forEach((tick, i) => {
@@ -2801,7 +2874,7 @@ return view.extend({
         let displayedSample = null;
         let markerScale = 1;
         function showQualitySample() {
-          const right = rightAt(performance.now());
+          const right = rightAt(qualityPausedAt ?? performance.now());
           const target = right - plotSpan * (1 - qualityHover);
           let sample = null;
           let distance = 3;
@@ -2874,14 +2947,14 @@ return view.extend({
           qualityHover = null;
           showQualitySample();
         }
-        plot.addEventListener("pointermove", pointAt);
-        plot.addEventListener("pointerdown", pointAt);
-        plot.addEventListener("mousedown", (event) => event.preventDefault());
-        plot.addEventListener("pointerleave", function (event) {
+        plot.onpointermove = pointAt;
+        plot.onpointerdown = pointAt;
+        plot.onmousedown = (event) => event.preventDefault();
+        plot.onpointerleave = (event) => {
           if (plot.isConnected && event.pointerType !== "touch") clearHover();
-        });
-        plot.addEventListener("blur", clearHover);
-        panel.replaceChildren(
+        };
+        plot.onblur = clearHover;
+        const layout = [
           E(
             "div",
             {
@@ -2937,7 +3010,12 @@ return view.extend({
                 " ms",
             ),
           ]),
-        );
+        ];
+        if (!qualityChart.parentNode) panel.replaceChildren(...layout);
+        else
+          layout.forEach((node, i) => {
+            if (node !== qualityChart) panel.children[i].replaceWith(node);
+          });
         window.cancelAnimationFrame(qualityFrame);
         const lines = plot.querySelectorAll(".cpe-line");
         function positionQuality(time) {
@@ -2992,6 +3070,7 @@ return view.extend({
           qualityFrame = window.requestAnimationFrame(scrollQuality);
         }
         if (
+          qualityPausedAt == null &&
           qualityClock &&
           !window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ) {
@@ -3293,6 +3372,10 @@ return view.extend({
         window.cancelAnimationFrame(frame);
         document.removeEventListener("visibilitychange", onVisibilityChange);
       }
+      try {
+        if (localStorage.getItem(chartModeKey) === "quality")
+          setQualityMode(true);
+      } catch (_) {}
       return {
         card: cardEl,
         rxVal: rxVal,
@@ -3303,7 +3386,11 @@ return view.extend({
         },
         reset: function () {
           qualityHover = null;
-          qualityData = null;
+          qualityData =
+            pausedQualityData =
+            qualityPausedAt =
+            qualityClock =
+              null;
           drawQuality();
           rangeTransition = null;
           rtPaused = false;
@@ -3311,7 +3398,7 @@ return view.extend({
           pausedRightSec = null;
           pauseBtn.setAttribute("aria-checked", "true");
           pauseBtn.title = "暂停实时流量";
-          switchLabel.textContent = "实时";
+          updatePauseButton();
           hideTooltip();
           [rxArea, txArea, rxLine, txLine].forEach(function (path) {
             path.setAttribute("d", "");
@@ -3325,7 +3412,7 @@ return view.extend({
         },
         setQuality(data) {
           qualityData = data;
-          drawQuality();
+          if (qualityPausedAt == null) drawQuality();
         },
         setQuota: setQuota,
         start: function () {

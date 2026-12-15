@@ -17,6 +17,8 @@ CONFIG_LUCI_CSSTIDY:=
 
 define ShadcnPrepareRpcPermissions
 	chmod 0755 $(PKG_BUILD_DIR)/root/usr/libexec/rpcd/cpe.health \
+		$(PKG_BUILD_DIR)/root/etc/init.d/cpe-health \
+		$(PKG_BUILD_DIR)/root/etc/uci-defaults/32_cpe-health \
 		$(PKG_BUILD_DIR)/root/usr/libexec/rpcd/shadcn.update \
 		$(PKG_BUILD_DIR)/root/usr/libexec/rpcd/shadcn.nat \
 		$(PKG_BUILD_DIR)/root/etc/uci-defaults/31_shadcn*-update
