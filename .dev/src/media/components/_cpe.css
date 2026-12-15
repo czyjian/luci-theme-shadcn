@@ -844,7 +844,7 @@ body:has(.cpe-dashboard) .content-card {
 
 .cpe-dashboard {
   .cpe-signal-column {
-    @apply mb-4 grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-4;
+    @apply mb-4 grid min-h-0 grid-rows-[minmax(min-content,1fr)_auto] gap-4;
     > .cpe-card {
       @apply mb-0 min-h-0;
     }
@@ -873,7 +873,7 @@ body:has(.cpe-dashboard) .content-card {
       @apply py-1.5;
     }
     .cpe-sensor-row {
-      @apply mt-2;
+      @apply mt-auto pt-2;
     }
     .cpe-wireless {
       @apply p-0;
