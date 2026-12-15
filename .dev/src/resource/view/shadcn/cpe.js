@@ -2592,12 +2592,7 @@ return view.extend({
       function setQualityMode(value) {
         qualityMode = value;
         qualityHover = null;
-        qualityClock = null;
-        qualityScale =
-          qualityScaleTime =
-          qualityLastTarget =
-          qualityTransition =
-            null;
+        window.cancelAnimationFrame(qualityFrame);
         modeTitle.textContent = qualityMode ? "网络质量" : "实时流量";
         switchMode.title = qualityMode ? "切换到实时流量" : "切换到网络质量";
         switchMode.setAttribute("aria-label", switchMode.title);
@@ -2784,7 +2779,6 @@ return view.extend({
       var qualityLastTarget = null;
       var qualityTransition = null;
       function drawQuality() {
-        if (!qualityMode) return;
         const displayedData =
           qualityPausedAt == null ? qualityData : pausedQualityData;
         var now = displayedData?.now,
@@ -2801,15 +2795,19 @@ return view.extend({
                 previous.limit,
                 previous.time + (frameTime - previous.frameTime) / 1000,
               )
-            : now - 3;
+            : now - 6;
           // Carry the displayed position across redraws, including when it was waiting for a sample.
           const restart = !previous || latestTime - previous.limit > 15;
           qualityClock = {
-            time: Math.min(limit, restart ? now - 3 : current),
+            time: Math.min(
+              limit,
+              restart ? Math.min(now - 6, limit - 3) : current,
+            ),
             frameTime,
             limit,
           };
         }
+        if (!qualityMode) return;
         const clock = qualityClock;
         const rightAt = (time) =>
           clock
