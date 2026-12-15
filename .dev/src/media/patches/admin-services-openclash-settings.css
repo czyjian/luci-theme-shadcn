@@ -8,3 +8,67 @@
     width: 100%;
   }
 }
+
+/* The legacy Core Tests template positions both controls with inline floats. */
+body[data-page="admin-services-openclash-settings"]
+  .oc
+  fieldset.diag-style:has(input[name="diag"]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+}
+
+body[data-page="admin-services-openclash-settings"]
+  .oc
+  fieldset.diag-style:has(input[name="diag"])
+  > .oc-text-center {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  width: auto !important;
+  float: none !important;
+  white-space: normal !important;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel-bg);
+  text-align: start;
+}
+
+body[data-page="admin-services-openclash-settings"]
+  .oc
+  fieldset.diag-style:has(input[name="diag"])
+  input[type="text"] {
+  flex: 1 1 8rem;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  color: var(--foreground);
+  background: var(--input-bg, var(--panel-bg));
+  border-color: var(--border);
+}
+
+body[data-page="admin-services-openclash-settings"]
+  .oc
+  fieldset.diag-style:has(input[name="diag"])
+  input[type="button"] {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+body[data-page="admin-services-openclash-settings"]
+  .oc
+  fieldset.diag-style:has(input[name="diag"])
+  input[type="button"]:hover {
+  background: var(--primary-hover);
+}
