@@ -134,12 +134,14 @@
   }
 }
 
+.cbi-page-actions .cbi-dropdown { gap: 0 !important; }
+
 .cbi-page-actions .cbi-dropdown > ul:not(.dropdown) > li[display] {
-  @apply translate-y-px;
+  margin: auto;
 }
 
 .cbi-page-actions .cbi-dropdown > span.open {
-  @apply text-transparent;
+  @apply w-9 self-stretch text-transparent;
   background: center / 6px 4px no-repeat
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 6 4'%3E%3Cpath fill='white' d='M0 0h6L3 4Z'/%3E%3C/svg%3E");
 }

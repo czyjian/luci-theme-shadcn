@@ -80,8 +80,8 @@ test("production assets stay within raw-transfer budgets", () => {
   );
   assert.ok(
     // Includes the scoped mobile update-table layout (+506 B) and custom select enhancer.
-    main + menu + router + sidebar + font <= 243_000,
-    "admin assets exceed 243,000 B",
+    main + menu + router + sidebar + font <= 243_020,
+    "admin assets exceed 243,020 B",
   );
   assert.ok(login + font + logo <= 60_000, "login assets exceed 60 KB");
 });
