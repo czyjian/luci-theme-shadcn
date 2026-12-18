@@ -60,7 +60,11 @@ function showSoftwareUpdate(component) {
     },
     fill,
   );
-  var percentage = E("div", { style: "text-align:center;margin-bottom:8px" }, "0%");
+  var percentage = E(
+    "div",
+    { style: "text-align:center;margin-bottom:8px" },
+    "0%",
+  );
   var progressGroup = E("div", {}, [percentage, progress]);
   var close = E(
     "button",
@@ -229,7 +233,7 @@ return L.Class.extend({
         },
         "日志",
       );
-      ui.showModal(
+      var modal = ui.showModal(
         "检查更新",
         [
           mirrorToggle,
@@ -241,13 +245,51 @@ return L.Class.extend({
             { class: "right" },
             E(
               "button",
-              { type: "button", class: "cbi-button", click: ui.hideModal },
+              { type: "button", class: "cbi-button", click: closeCheck },
               "关闭",
             ),
           ),
         ],
         "shadcn-update-modal",
       );
+      var closing = false;
+      var overlay = modal && modal.parentElement;
+      var dismissal = overlay ? new AbortController() : null;
+      function closeCheck() {
+        if (closing) return;
+        closing = true;
+        if (dismissal) dismissal.abort();
+        if (
+          !modal ||
+          window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ) {
+          ui.hideModal();
+          return;
+        }
+        modal.classList.add("shadcn-update-closing");
+        window.setTimeout(function () {
+          if (modal.contains(body)) ui.hideModal();
+        }, 100);
+      }
+      if (overlay) {
+        overlay.addEventListener(
+          "click",
+          function (event) {
+            if (event.target === overlay && modal.contains(body)) closeCheck();
+          },
+          { signal: dismissal.signal },
+        );
+        overlay.addEventListener(
+          "keydown",
+          function (event) {
+            if (event.key !== "Escape" || !modal.contains(body)) return;
+            event.preventDefault();
+            event.stopPropagation();
+            closeCheck();
+          },
+          { capture: true, signal: dismissal.signal },
+        );
+      }
       function paint(data, remote) {
         (data.components || []).forEach(function (component) {
           var row = rows[component.name];
@@ -277,10 +319,12 @@ return L.Class.extend({
                     type: "button",
                     class: "cbi-button cbi-button-action",
                     title: "从 GitHub 官方地址下载和校验安装包",
-                    click:
-                      component.name === "theme"
-                        ? showThemeUpdate
-                        : showQModemUpdate,
+                    click: function () {
+                      if (closing) return;
+                      if (dismissal) dismissal.abort();
+                      if (component.name === "theme") showThemeUpdate();
+                      else showQModemUpdate();
+                    },
                   },
                   "更新",
                 ),

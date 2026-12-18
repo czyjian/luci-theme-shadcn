@@ -225,9 +225,6 @@
     &[open] {
       @apply flex flex-col;
     }
-    &::backdrop {
-      @apply bg-black/40;
-    }
     &.is-composing {
       @apply h-fit overflow-y-auto;
 
@@ -724,9 +721,6 @@ body:has(.cpe-dashboard) .content-card {
     &[open] {
       @apply flex flex-col;
     }
-    &::backdrop {
-      @apply bg-black/40;
-    }
     header {
       @apply border-border flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-6 py-4 max-md:gap-2 max-md:px-4 max-md:py-2.5;
     }
@@ -934,9 +928,6 @@ body:has(.cpe-dashboard) .content-card {
     @apply border-border bg-panel-bg text-foreground fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(550px,100vw)] max-w-none overflow-hidden rounded-l-xl border-0 border-l p-0 shadow-sm outline-none max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0 max-md:shadow-none;
     &[open] {
       @apply flex flex-col;
-    }
-    &::backdrop {
-      @apply bg-black/40;
     }
     header {
       @apply border-border bg-panel-bg flex shrink-0 items-center justify-between gap-4 border-b px-6 py-5 max-md:px-4;
@@ -1244,6 +1235,15 @@ body:has(.cpe-dashboard) .content-card {
   }
 }
 
+.cpe-dashboard
+  :is(
+    .cpe-sms-dialog,
+    .cpe-connections-dialog,
+    .cpe-cellular-drawer
+  )::backdrop {
+  @apply bg-overlay-base-a60 backdrop-blur-sm;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .cpe-dashboard :is(.cpe-sms-dialog, .cpe-connections-dialog) {
     opacity: 0;
@@ -1282,5 +1282,53 @@ body:has(.cpe-dashboard) .content-card {
       :is(.cpe-sms-dialog, .cpe-connections-dialog)[open]::backdrop {
       opacity: 0;
     }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #modal_overlay > .shadcn-update-modal {
+    animation: cpe-update-enter 100ms ease both;
+  }
+
+  #modal_overlay > .shadcn-update-modal.shadcn-update-closing {
+    animation: cpe-update-exit 100ms ease both;
+  }
+
+  #modal_overlay:has(> .shadcn-update-modal) {
+    animation: cpe-update-overlay-enter 100ms ease both;
+  }
+
+  #modal_overlay:has(> .shadcn-update-modal.shadcn-update-closing) {
+    animation: cpe-update-overlay-exit 100ms ease both;
+  }
+}
+
+@keyframes cpe-update-enter {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes cpe-update-overlay-enter {
+  from {
+    background-color: transparent;
+  }
+}
+
+@keyframes cpe-update-exit {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+@keyframes cpe-update-overlay-exit {
+  to {
+    background-color: transparent;
   }
 }
