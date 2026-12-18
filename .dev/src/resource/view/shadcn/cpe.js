@@ -945,13 +945,26 @@ function smsPreview() {
     },
     icon("edit"),
   );
+  var listAnimation = null;
   var expandButton = E("button", {
     type: "button",
     class: "topbar-icon-btn",
     "aria-controls": list.id,
     click: function () {
+      const startHeight = list.getBoundingClientRect().height;
+      if (listAnimation) listAnimation.cancel();
       expanded = !expanded;
       render();
+      const endHeight = list.getBoundingClientRect().height;
+      if (
+        startHeight !== endHeight &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        listAnimation = list.animate(
+          [{ maxHeight: startHeight + "px" }, { maxHeight: endHeight + "px" }],
+          { duration: 100, easing: expanded ? "ease-out" : "ease-in" },
+        );
+      }
     },
   });
   preview
