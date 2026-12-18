@@ -956,14 +956,29 @@ function smsPreview() {
       expanded = !expanded;
       render();
       const endHeight = list.getBoundingClientRect().height;
-      if (
-        startHeight !== endHeight &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ) {
+      const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      function revealBottom() {
+        const viewport = window.visualViewport;
+        const viewportBottom = viewport
+          ? viewport.offsetTop + viewport.height
+          : document.documentElement.clientHeight;
+        if (expanded && list.getBoundingClientRect().bottom > viewportBottom) {
+          list.scrollIntoView({
+            block: "end",
+            behavior: reduceMotion ? "instant" : "smooth",
+          });
+        }
+      }
+      if (startHeight !== endHeight && !reduceMotion) {
         listAnimation = list.animate(
           [{ maxHeight: startHeight + "px" }, { maxHeight: endHeight + "px" }],
           { duration: 100, easing: expanded ? "ease-out" : "ease-in" },
         );
+        listAnimation.onfinish = revealBottom;
+      } else {
+        revealBottom();
       }
     },
   });
