@@ -315,10 +315,18 @@
       @apply hidden;
     }
     .cpe-sms-send {
-      @apply bg-foreground text-background hover:bg-foreground/85 inline-flex size-9 min-h-0 shrink-0 items-center justify-center rounded-full border-0 p-0 text-xl leading-none shadow-none disabled:cursor-not-allowed disabled:opacity-40;
+      @apply bg-foreground text-background relative isolate m-0 grid size-9 min-h-0 shrink-0 place-items-center overflow-hidden rounded-full border-0 p-0 text-xl leading-none shadow-none disabled:cursor-not-allowed disabled:opacity-40;
+
+      &::before {
+        @apply bg-background pointer-events-none absolute inset-0 -z-10 opacity-0 content-[''];
+      }
+
+      &:enabled:hover::before {
+        opacity: 0.15;
+      }
     }
     .cpe-sms-send .cpe-glyph {
-      @apply h-5 w-5;
+      @apply relative top-px -left-px h-5 w-5;
     }
   }
   .cpe-sms-reply-actions {
@@ -1245,18 +1253,31 @@ body:has(.cpe-dashboard) .content-card {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .cpe-dashboard .cpe-sms-dialog {
+    --cpe-dialog-closed-scale: none;
+    --cpe-dialog-open-scale: none;
+    transform: scale(0.98);
+    transform-origin: right 3.25rem bottom 3.25rem;
+    will-change: transform;
+
+    &[open] {
+      transform: scale(1);
+    }
+  }
+
   .cpe-dashboard :is(.cpe-sms-dialog, .cpe-connections-dialog) {
     opacity: 0;
-    scale: 0.98;
+    scale: var(--cpe-dialog-closed-scale, 0.98);
     transition:
       opacity 100ms ease,
       scale 100ms ease,
+      transform 100ms ease,
       display 100ms allow-discrete,
       overlay 100ms allow-discrete;
 
     &[open] {
       opacity: 1;
-      scale: 1;
+      scale: var(--cpe-dialog-open-scale, 1);
     }
 
     &::backdrop {
@@ -1273,9 +1294,13 @@ body:has(.cpe-dashboard) .content-card {
   }
 
   @starting-style {
+    .cpe-dashboard .cpe-sms-dialog[open] {
+      transform: scale(0.98);
+    }
+
     .cpe-dashboard :is(.cpe-sms-dialog, .cpe-connections-dialog)[open] {
       opacity: 0;
-      scale: 0.98;
+      scale: var(--cpe-dialog-closed-scale, 0.98);
     }
 
     .cpe-dashboard
