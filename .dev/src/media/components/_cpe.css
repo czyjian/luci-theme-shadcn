@@ -1029,6 +1029,24 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-interface-trigger .cpe-interface-label {
     @apply min-w-0 flex-1;
   }
+  .cpe-client-note-heading {
+    @apply min-w-0 flex-1;
+  }
+  .cpe-client-note-title {
+    @apply flex items-center gap-2;
+  }
+  .cpe-client-note-title > button {
+    @apply shrink-0;
+  }
+  .cpe-client-note-editor:not([hidden]) {
+    @apply mt-2 flex flex-wrap items-center gap-2;
+  }
+  .cpe-client-note-editor input {
+    @apply max-w-full min-w-0 flex-[1_1_9rem];
+  }
+  .cpe-client-note-editor small {
+    @apply basis-full empty:hidden;
+  }
   .cpe-interface-drawer dd {
     @apply [overflow-wrap:anywhere];
   }

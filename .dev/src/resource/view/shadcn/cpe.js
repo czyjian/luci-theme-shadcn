@@ -1733,7 +1733,7 @@ function icon(name) {
     ],
     close: ["M7 7l10 10", "M17 7 7 17"],
     edit: ["M16 3a2.12 2.12 0 0 1 3 3L8 17l-4 1 1-4Z", "m14 5 3 3"],
-    send: ["m21 3-6 18-4-8-8-4 18-6Z", "m11 13 5-5"],
+    send: ["M21 3 3 9l7.6 3.4L17 7l-5.4 6.4L15 21l6-18Z"],
     chevronUp: ["m6 15 6-6 6 6"],
     chevronDown: ["m6 9 6 6 6-6"],
     archive: ["M4 8v12h16V8M3 4h18v4H3zM10 12h4"],
@@ -1746,9 +1746,9 @@ function icon(name) {
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("width", "18");
   svg.setAttribute("height", "18");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", name === "send" ? "2" : "1.7");
+  svg.setAttribute("fill", name === "send" ? "currentColor" : "none");
+  svg.setAttribute("stroke", name === "send" ? "none" : "currentColor");
+  svg.setAttribute("stroke-width", "1.7");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
   svg.setAttribute("aria-hidden", "true");
@@ -2045,12 +2045,93 @@ function fmtRate(kbps) {
   return (k / 1000).toFixed(0) + " Mbps";
 }
 
+function clientNoteKey(device) {
+  return "shadcn.clientNote." + device.macaddr.toLowerCase();
+}
+
+function clientDisplayName(device) {
+  try {
+    const note = localStorage.getItem(clientNoteKey(device));
+    if (note) return note;
+  } catch {}
+  return device.hostname || "未命名设备";
+}
+
 function createClientDrawer(connectionDialog) {
   var { dialog, title, body, section } = createDetailDrawer("cpe-client-title");
+  const input = E("input", {
+    type: "text",
+    class: "cbi-input-text",
+    maxlength: 48,
+    placeholder: "输入备注，留空可清除",
+    "aria-label": "设备备注",
+  });
+  const feedback = E("small", { class: "cpe-muted", role: "status" });
+  const edit = E(
+    "button",
+    {
+      type: "button",
+      class: "topbar-icon-btn",
+      title: "编辑设备备注",
+      "aria-label": "编辑设备备注",
+      "aria-expanded": "false",
+      click: function () {
+        input.value = note;
+        showEditor(true);
+        input.select();
+      },
+    },
+    icon("edit"),
+  );
+  let note = "";
+  let saveNote;
+  const editor = E("form", { class: "cpe-client-note-editor", hidden: true }, [
+    input,
+    E(
+      "button",
+      { type: "submit", class: "cbi-button cbi-button-action" },
+      "保存",
+    ),
+    E(
+      "button",
+      {
+        type: "button",
+        class: "cbi-button",
+        click: function () {
+          showEditor(false);
+          edit.focus();
+        },
+      },
+      "取消",
+    ),
+    feedback,
+  ]);
+  function showEditor(show) {
+    editor.hidden = !show;
+    edit.setAttribute("aria-expanded", String(show));
+    feedback.textContent = "";
+  }
+  editor.addEventListener("submit", function (event) {
+    event.preventDefault();
+    try {
+      saveNote(input.value.trim());
+    } catch {
+      feedback.textContent = "备注保存失败，请重试。";
+      return;
+    }
+    showEditor(false);
+    edit.focus();
+  });
+  const headerContent = E("div", { class: "cpe-client-note-heading" });
+  title.before(headerContent);
+  headerContent.append(
+    E("div", { class: "cpe-client-note-title" }, [title, edit]),
+    editor,
+  );
   var request = 0;
   return {
     dialog: dialog,
-    open: function (device, accessType, wifiItems) {
+    open: function (device, accessType, wifiItems, nameNode) {
       var ticket = ++request;
       var mac = device.macaddr.toLowerCase();
       var knownAddresses = device.addresses;
@@ -2067,13 +2148,26 @@ function createClientDrawer(connectionDialog) {
             })
           : "—";
       }
-      title.textContent = device.hostname || "设备详情";
+      const key = clientNoteKey(device);
+      note = "";
+      try {
+        note = localStorage.getItem(key) || "";
+      } catch {}
+      title.textContent = clientDisplayName(device);
+      showEditor(false);
+      saveNote = function (value) {
+        if (value) localStorage.setItem(key, value);
+        else localStorage.removeItem(key);
+        note = value;
+        title.textContent = nameNode.textContent = clientDisplayName(device);
+      };
       var ipv4 = E("div", {}, addresses(false)),
         ipv6 = E("div", {}, addresses(true));
       var count = E("span", {}, "正在读取…");
       var currentConnections = section("当前连接", [["来源连接数", count]]);
       body.replaceChildren(
         section("设备信息", [
+          ["主机名", device.hostname],
           ["IPv4 地址", ipv4],
           ["IPv6 地址", ipv6],
           ["MAC 地址", device.macaddr],
@@ -4227,6 +4321,7 @@ return view.extend({
           { class: "cpe-list" },
           connectedDevices && connectedDevices.length
             ? connectedDevices.map(function (x) {
+                const nameNode = E("strong", {}, clientDisplayName(x));
                 var accessType = wireless.connectionType(x.macaddr, wifiItems);
                 return E(
                   "button",
@@ -4234,7 +4329,7 @@ return view.extend({
                     type: "button",
                     class: "cpe-client cpe-client-trigger",
                     click: function () {
-                      clientDrawer.open(x, accessType, wifiItems);
+                      clientDrawer.open(x, accessType, wifiItems, nameNode);
                     },
                   },
                   [
@@ -4248,7 +4343,7 @@ return view.extend({
                       ),
                     ),
                     E("div", {}, [
-                      E("strong", {}, x.hostname || "未命名设备"),
+                      nameNode,
                       E("small", { class: "cpe-muted" }, x.ipaddr || "—"),
                       E(
                         "small",
