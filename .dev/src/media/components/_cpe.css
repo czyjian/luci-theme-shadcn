@@ -255,6 +255,9 @@
       font: inherit;
       @apply hover:text-primary m-0 min-h-0 max-w-full border-0 bg-transparent p-0 text-left text-inherit shadow-none;
     }
+    #cpe-sms-dialog-title[title]:not([title=""]):hover {
+      @apply text-primary;
+    }
     .cpe-sms-note-editor:not([hidden]) {
       @apply border-border bg-muted/50 m-0 grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b px-6 py-3;
       input {

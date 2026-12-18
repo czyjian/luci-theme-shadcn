@@ -682,9 +682,26 @@ function smsPreview() {
     hidden: "",
   });
   preview.querySelector("h3").appendChild(unreadBadge);
+  function toggleNoteEditor() {
+    if (!activeSender) return;
+    if (!noteEditor.hidden) {
+      closeNoteEditor();
+      return;
+    }
+    noteStatus.textContent = "";
+    noteInput.value = contactNotes[activeSender] || "";
+    noteEditor.hidden = false;
+    editNote.setAttribute("aria-expanded", "true");
+    noteInput.focus();
+  }
   var title = E("h3", {
     id: "cpe-sms-dialog-title",
     style: "margin:0;line-height:28px",
+    click: function (event) {
+      if (!activeSender || !contactNotes[activeSender]) return;
+      if (event.target === editNote || editNote.contains(event.target)) return;
+      toggleNoteEditor();
+    },
   });
 
   var numberLabel = E("p", { class: "cpe-muted" });
@@ -695,18 +712,7 @@ function smsPreview() {
       class: "cpe-sms-note-toggle",
       title: "编辑备注",
       "aria-expanded": "false",
-      click: function () {
-        if (!activeSender) return;
-        if (!noteEditor.hidden) {
-          closeNoteEditor();
-          return;
-        }
-        noteStatus.textContent = "";
-        noteInput.value = contactNotes[activeSender] || "";
-        noteEditor.hidden = false;
-        editNote.setAttribute("aria-expanded", "true");
-        noteInput.focus();
-      },
+      click: toggleNoteEditor,
     },
     "备注",
   );
@@ -791,6 +797,8 @@ function smsPreview() {
     const note = contactNotes[activeSender];
     title.hidden = false;
     title.textContent = note || "";
+    title.style.cursor = note ? "pointer" : "";
+    title.title = note ? "编辑备注" : "";
     numberLabel.textContent = note ? "" : "短信会话";
     editNote.textContent = activeSender;
     (note ? numberLabel : title).appendChild(editNote);
@@ -930,6 +938,8 @@ function smsPreview() {
         if (!modemId || sending) return;
         activeSender = null;
         title.textContent = "发送短信";
+        title.style.cursor = "";
+        title.title = "";
         numberLabel.textContent = "";
         title.hidden = false;
         noteEditor.hidden = true;
