@@ -1527,18 +1527,10 @@ function smsPreview() {
         var unread = unreadBySender.get(sender) || 0;
         var heading = contactNotes[sender]
           ? [
-              E(
-                "strong",
-                { style: "font-size:calc(1em + 1px)" },
-                contactNotes[sender],
-              ),
-              E(
-                "small",
-                { class: "cpe-muted", style: "font-size:calc(.875em + 1px)" },
-                sender,
-              ),
+              E("strong", {}, contactNotes[sender]),
+              E("small", { class: "cpe-muted" }, sender),
             ]
-          : [E("strong", { style: "font-size:calc(1em + 1px)" }, sender)];
+          : [E("strong", {}, sender)];
         if (unread)
           heading.push(
             E("span", { class: "cpe-sms-unread" }, "未读 " + unread),

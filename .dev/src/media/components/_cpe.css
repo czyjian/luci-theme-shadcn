@@ -754,16 +754,16 @@ body:has(.cpe-dashboard) .content-card {
       @apply min-h-0 overflow-y-auto overscroll-contain p-5 max-md:p-3;
     }
     .cpe-connection-summary {
-      @apply grid grid-cols-4 gap-3 max-md:grid-cols-4 max-md:gap-1.5;
+      @apply grid grid-cols-4 gap-2 max-md:grid-cols-2 max-md:gap-1.5;
     }
     .cpe-connection-summary > div {
-      @apply border-border bg-panel-bg flex min-w-0 flex-col gap-1.5 rounded-lg border p-4 max-md:gap-0.5 max-md:p-2;
+      @apply border-border bg-panel-bg flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2 max-md:gap-0.5 max-md:px-2;
     }
     .cpe-connection-summary strong {
-      @apply text-2xl font-semibold tracking-tight tabular-nums max-md:text-base max-md:leading-tight;
+      @apply text-2xl leading-tight font-semibold tracking-tight tabular-nums max-md:text-base;
     }
     .cpe-connection-summary small {
-      @apply text-[0.8125rem] max-md:hidden;
+      @apply text-[0.8125rem] leading-tight max-md:text-[11px];
     }
     .cpe-connection-summary span {
       @apply text-[0.8125rem] max-md:text-[11px] max-md:leading-tight;
