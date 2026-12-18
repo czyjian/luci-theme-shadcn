@@ -163,7 +163,7 @@ html {
   backdrop-filter: blur(4px);
 
   &:focus-within {
-    @apply border-primary-a70 bg-primary-a10;
+    @apply bg-primary-a10;
   }
 
   input {

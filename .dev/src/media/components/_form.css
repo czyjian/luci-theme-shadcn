@@ -47,7 +47,7 @@
       @apply scale-95 cursor-grabbing opacity-50 shadow-lg;
     }
     &.drag-over {
-      @apply border-primary-a60 bg-primary-a5 ring-ring scale-105 ring-2;
+      @apply bg-primary-a15 scale-105;
     }
 
     > span,

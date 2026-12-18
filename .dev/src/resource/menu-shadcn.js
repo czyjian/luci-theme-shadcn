@@ -2,6 +2,28 @@
 "require baseclass";
 "require ui";
 
+// Escape can restore focus after a dialog's exit transition.
+if (globalThis.document?.addEventListener) {
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      document.documentElement.toggleAttribute(
+        "data-esc",
+        event.key === "Escape",
+      );
+    },
+    true,
+  );
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      document.documentElement.removeAttribute("data-esc");
+    },
+    true,
+  );
+}
+
 /**
  * Shadcn sidebar + menu: empty #sidebar in header.ut, chrome built here.
  * Menu depth: top + one submenu level in the sidebar; deeper levels render
@@ -83,7 +105,7 @@ return baseclass.extend({
         "@media(min-width:768px){.shadcn-select-trigger{max-width:25rem}}" +
         ".shadcn-select-trigger:hover{background:var(--muted)}" +
         ".shadcn-select-trigger:focus{outline:none}" +
-        ".shadcn-select-trigger:focus-visible,.shadcn-select[data-open='true'] .shadcn-select-trigger{border-color:var(--primary);box-shadow:0 0 0 2px var(--ring)}" +
+        ".shadcn-select-trigger:focus-visible,.shadcn-select[data-open='true'] .shadcn-select-trigger{background:var(--muted);box-shadow:none}" +
         ".shadcn-select-trigger:disabled{cursor:not-allowed;opacity:.4}" +
         ".shadcn-select-label{min-width:0;flex:1 1 0%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".shadcn-select-chevron{width:1rem;height:1rem;flex-shrink:0;color:var(--muted-foreground);transition:transform .15s}" +
@@ -113,7 +135,10 @@ return baseclass.extend({
     const enhanceSelect = (select) => {
       const existing = enhanceMap.get(select);
       if (existing) {
-        if (select.isConnected && select.nextElementSibling !== existing.wrapper) {
+        if (
+          select.isConnected &&
+          select.nextElementSibling !== existing.wrapper
+        ) {
           select.after(existing.wrapper);
         }
         existing.sync();
@@ -165,7 +190,9 @@ return baseclass.extend({
           return;
         }
         const opt =
-          select.selectedIndex >= 0 ? select.options[select.selectedIndex] : null;
+          select.selectedIndex >= 0
+            ? select.options[select.selectedIndex]
+            : null;
         labelEl.textContent = opt ? opt.textContent : "";
         trigger.disabled = !!select.disabled;
         const isHidden =
@@ -301,7 +328,9 @@ return baseclass.extend({
         const spaceBelow = vh - rect.bottom - 8;
         const spaceAbove = rect.top - 8;
         const menuRect = menu.getBoundingClientRect();
-        const openUp = spaceBelow < Math.min(menuRect.height, 220) && spaceAbove > spaceBelow;
+        const openUp =
+          spaceBelow < Math.min(menuRect.height, 220) &&
+          spaceAbove > spaceBelow;
 
         menu.style.minWidth = `${Math.max(rect.width, 120)}px`;
         menu.style.maxWidth = `${Math.max(200, vw - 16)}px`;
@@ -531,36 +560,41 @@ return baseclass.extend({
             },
           },
           [
-          E("span", { class: "sidebar-logo-wrap" }, [
-            E("img", {
-              class: "sidebar-logo",
-              src: `${media}/images/logo.svg`,
-              alt: "Shadcn",
-              width: "24",
-              height: "24",
-            }),
-            E("span", { class: "sidebar-logo-expand", "aria-hidden": "true" }, [
-              (() => {
-                const svg = document.createElementNS(
-                  "http://www.w3.org/2000/svg",
-                  "svg",
-                );
-                svg.setAttribute("width", "15");
-                svg.setAttribute("height", "15");
-                svg.setAttribute("viewBox", "0 0 24 24");
-                svg.setAttribute("fill", "none");
-                svg.setAttribute("stroke", "#ffffff");
-                svg.setAttribute("stroke-width", "2");
-                svg.setAttribute("stroke-linecap", "round");
-                svg.setAttribute("stroke-linejoin", "round");
-                svg.innerHTML =
-                  '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>';
-                return svg;
-              })(),
+            E("span", { class: "sidebar-logo-wrap" }, [
+              E("img", {
+                class: "sidebar-logo",
+                src: `${media}/images/logo.svg`,
+                alt: "Shadcn",
+                width: "24",
+                height: "24",
+              }),
+              E(
+                "span",
+                { class: "sidebar-logo-expand", "aria-hidden": "true" },
+                [
+                  (() => {
+                    const svg = document.createElementNS(
+                      "http://www.w3.org/2000/svg",
+                      "svg",
+                    );
+                    svg.setAttribute("width", "15");
+                    svg.setAttribute("height", "15");
+                    svg.setAttribute("viewBox", "0 0 24 24");
+                    svg.setAttribute("fill", "none");
+                    svg.setAttribute("stroke", "#ffffff");
+                    svg.setAttribute("stroke-width", "2");
+                    svg.setAttribute("stroke-linecap", "round");
+                    svg.setAttribute("stroke-linejoin", "round");
+                    svg.innerHTML =
+                      '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m14 9 3 3-3 3"/>';
+                    return svg;
+                  })(),
+                ],
+              ),
             ]),
-          ]),
-          E("span", { class: "sidebar-brand-text" }, [host]),
-        ]),
+            E("span", { class: "sidebar-brand-text" }, [host]),
+          ],
+        ),
         E(
           "button",
           {

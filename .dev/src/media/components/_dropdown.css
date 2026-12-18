@@ -74,8 +74,12 @@
     @apply block;
   }
 
+  &:focus-visible {
+    @apply bg-muted outline-none;
+  }
+
   &[open] {
-    @apply border-primary ring-ring ring-2;
+    @apply bg-muted outline-none;
 
     > ul.dropdown {
       @apply block w-auto max-w-none;

@@ -34,7 +34,7 @@
   }
 
   .shadcn-notification-read-all {
-    @apply text-primary hover:bg-primary-a10 focus-visible:outline-ring disabled:text-muted-foreground cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-xs font-medium focus-visible:outline-2 disabled:pointer-events-none;
+    @apply text-primary hover:bg-primary-a10 focus-visible:bg-primary-a15 focus-visible:outline-none disabled:text-muted-foreground cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-xs font-medium disabled:pointer-events-none;
   }
 
   .shadcn-notification-clear-all {

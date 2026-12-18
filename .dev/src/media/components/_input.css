@@ -8,7 +8,7 @@ input[type="number"],
 input[type="email"],
 .cbi-input-text,
 .cbi-input {
-  @apply border-input bg-background text-foreground placeholder:text-muted-foreground-a70 focus:border-primary focus:ring-ring relative w-52.5 max-w-full rounded-lg border px-3 py-1.5 text-sm shadow-none [transition:color_.2s,background-color_.2s,border-color_.2s] focus:ring-2 focus:outline-none;
+  @apply border-input bg-background text-foreground placeholder:text-muted-foreground-a70 relative w-52.5 max-w-full rounded-lg border px-3 py-1.5 text-sm shadow-none [transition:color_.2s,background-color_.2s,border-color_.2s];
 
   .table.cbi-section-table & {
     @apply w-full;
@@ -24,11 +24,32 @@ input[type="email"],
 }
 
 textarea {
-  @apply border-input bg-background text-foreground placeholder:text-muted-foreground-a70 focus:border-primary focus:ring-ring min-h-24 w-full resize-y rounded-lg border px-3 py-2 text-sm [transition:color_.2s,background-color_.2s,border-color_.2s] focus:ring-2 focus:outline-none;
+  @apply border-input bg-background text-foreground placeholder:text-muted-foreground-a70 min-h-24 w-full resize-y rounded-lg border px-3 py-2 text-sm [transition:color_.2s,background-color_.2s,border-color_.2s];
 
   &[disabled] {
     @apply cursor-not-allowed opacity-40;
   }
+}
+
+input:is(
+    :not([type]),
+    [type="text"],
+    [type="password"],
+    [type="number"],
+    [type="email"],
+    [type="search"],
+    [type="url"],
+    [type="tel"],
+    [type="date"],
+    [type="time"],
+    [type="datetime-local"],
+    [type="month"],
+    [type="week"]
+  ):focus,
+.cbi-input-text:focus,
+.cbi-input:focus,
+textarea:focus {
+  @apply bg-muted outline-none;
 }
 
 input[type="radio"],
@@ -37,7 +58,7 @@ input[type="checkbox"] {
   @apply before:border-input before:bg-background before:absolute before:inset-0 before:rounded before:border before:[transition:background-color_.2s,border-color_.2s];
   @apply after:bg-primary-foreground after:absolute after:inset-0 after:[mask-size:cover] after:[mask-position:center] after:[mask-repeat:no-repeat] after:opacity-0 after:[transition:opacity_.2s];
   @apply checked:before:border-primary checked:before:bg-primary checked:after:opacity-100;
-  @apply focus:before:ring-ring focus:before:ring-2 focus:before:outline-none;
+  @apply focus:outline-none focus-visible:before:brightness-90 dark:focus-visible:before:brightness-125;
 }
 
 input[type="radio"] {

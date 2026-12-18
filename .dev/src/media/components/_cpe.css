@@ -189,7 +189,7 @@
     }
 
     .cpe-sms-row > button {
-      @apply border-border hover:bg-muted focus-visible:outline-ring block w-full shrink-0 cursor-pointer rounded-none border-0 border-b bg-transparent px-2 py-2.5 text-left text-sm focus-visible:-outline-offset-2;
+      @apply border-border hover:bg-muted focus-visible:bg-primary-a15 block w-full shrink-0 cursor-pointer rounded-none border-0 border-b bg-transparent px-2 py-2.5 text-left text-sm focus-visible:-outline-offset-2 focus-visible:outline-none;
     }
 
     strong,
@@ -231,9 +231,6 @@
       .cpe-sms-dialog-heading > p:empty {
         @apply hidden;
       }
-      .cpe-sms-title-row h3 {
-        @apply max-w-full;
-      }
       .cpe-sms-thread {
         @apply flex-none px-5 pt-4 pb-3;
       }
@@ -251,29 +248,27 @@
     header {
       @apply border-border flex shrink-0 items-center justify-between gap-4 border-b px-6 py-5;
     }
-    .cpe-sms-title-row {
-      @apply flex items-start gap-2;
-      h3 {
-        @apply max-w-[40%] shrink-0;
-      }
-    }
-    .cpe-sms-note-anchor {
-      @apply inline-flex min-w-0 flex-1 items-start;
-    }
-    .cpe-sms-note-editor[hidden] {
+    :is(.cpe-sms-note-toggle, .cpe-sms-note-editor)[hidden] {
       @apply hidden;
+    }
+    .cpe-sms-note-toggle {
+      font: inherit;
+      @apply hover:text-primary m-0 min-h-0 max-w-full border-0 bg-transparent p-0 text-left text-inherit shadow-none;
+    }
+    .cpe-sms-note-editor:not([hidden]) {
+      @apply border-border bg-muted/50 m-0 grid shrink-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-b px-6 py-3;
+      input {
+        @apply m-0 w-full min-w-0;
+      }
+      button {
+        @apply m-0;
+      }
+      > span {
+        @apply col-span-full empty:hidden;
+      }
     }
     :is(.cpe-sms-note-editor, .cpe-sms-recipient-field) input:focus {
       @apply bg-muted border-input ring-0 outline-none;
-    }
-    .cpe-sms-note-editor:not([hidden]) {
-      @apply m-0 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1;
-      input {
-        @apply m-0 w-[12em] max-w-full min-w-0;
-      }
-      button {
-        @apply m-0 shrink-0;
-      }
     }
     .cpe-sms-dialog-heading {
       @apply min-w-0 flex-1;
@@ -514,7 +509,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply outline-none;
   }
   .cpe-chart > svg:focus-visible {
-    @apply outline-ring rounded-md outline-2 outline-offset-2;
+    @apply bg-primary-a15 outline-none;
   }
   .cpe-card {
     @apply max-md:px-4 max-md:py-3;
@@ -722,7 +717,7 @@ body:has(.cpe-dashboard) .content-card {
     @apply border-border;
   }
   .cpe-connections-trigger {
-    @apply text-muted-foreground hover:bg-muted focus-visible:outline-primary m-0 -ml-1.5 inline-flex min-h-0 w-fit cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-1 text-inherit shadow-none transition-colors focus-visible:outline-2;
+    @apply text-muted-foreground hover:bg-muted focus-visible:bg-primary-a15 m-0 -ml-1.5 inline-flex min-h-0 w-fit cursor-pointer items-center rounded-md border-0 bg-transparent px-1.5 py-1 text-inherit shadow-none transition-colors focus-visible:outline-none;
   }
   .cpe-connections-dialog {
     @apply border-border bg-panel-bg text-foreground fixed inset-0 m-auto max-h-[90dvh] w-[min(72rem,calc(100vw-2rem))] max-w-none overflow-hidden rounded-xl border p-0 shadow-sm outline-none;
@@ -781,7 +776,7 @@ body:has(.cpe-dashboard) .content-card {
       @apply max-w-48 truncate;
     }
     .cpe-connection-device.is-selected {
-      @apply border-primary-a60 bg-primary-a5 text-foreground;
+      @apply bg-primary-a15 text-foreground;
     }
     .cpe-connection-filters {
       @apply my-4 flex flex-wrap gap-2 max-md:my-2.5 max-md:gap-1.5;
@@ -930,7 +925,7 @@ body:has(.cpe-dashboard) .content-card {
 
 .cpe-dashboard {
   .cpe-cellular-trigger {
-    @apply focus-visible:outline-primary cursor-pointer focus-visible:outline-2;
+    @apply focus-visible:bg-primary-a15 cursor-pointer focus-visible:outline-none;
   }
   .cpe-cellular-drawer {
     @apply border-border bg-panel-bg text-foreground fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[min(550px,100vw)] max-w-none overflow-hidden rounded-l-xl border-0 border-l p-0 shadow-sm outline-none max-md:inset-0 max-md:w-full max-md:rounded-none max-md:border-0 max-md:shadow-none;
@@ -1003,7 +998,7 @@ body:has(.cpe-dashboard) .content-card {
       @apply border-border bg-panel-bg text-foreground shadow-xs;
     }
     &:focus-visible {
-      @apply outline-ring outline-2;
+      @apply bg-primary-a15 outline-none;
     }
   }
 }
@@ -1029,23 +1024,42 @@ body:has(.cpe-dashboard) .content-card {
   .cpe-interface-trigger .cpe-interface-label {
     @apply min-w-0 flex-1;
   }
-  .cpe-client-note-heading {
-    @apply min-w-0 flex-1;
+  .cpe-client-name {
+    @apply flex min-w-0 items-baseline gap-2 truncate;
+    small {
+      @apply min-w-0 truncate font-normal;
+    }
   }
-  .cpe-client-note-title {
-    @apply flex items-center gap-2;
-  }
-  .cpe-client-note-title > button {
-    @apply shrink-0;
-  }
-  .cpe-client-note-editor:not([hidden]) {
-    @apply mt-2 flex flex-wrap items-center gap-2;
-  }
-  .cpe-client-note-editor input {
-    @apply max-w-full min-w-0 flex-[1_1_9rem];
-  }
-  .cpe-client-note-editor small {
-    @apply basis-full empty:hidden;
+  .cpe-client-note {
+    @apply min-w-0;
+    .cpe-note-edit {
+      @apply focus-visible:bg-transparent focus-visible:outline-none;
+      font: inherit;
+      min-height: 0;
+      margin: 0;
+      @apply flex w-full min-w-0 items-center justify-between gap-2 border-0 bg-transparent p-0 text-left text-inherit shadow-none;
+      span:first-child {
+        @apply min-w-0 [overflow-wrap:anywhere];
+      }
+      .cpe-glyph {
+        @apply text-muted-foreground;
+      }
+      &:hover .cpe-glyph {
+        @apply text-primary;
+      }
+    }
+    .cpe-note-form {
+      @apply m-0 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1;
+      input {
+        @apply w-full min-w-0;
+      }
+      button[type="submit"] {
+        @apply text-primary;
+      }
+      small {
+        @apply col-span-full empty:hidden;
+      }
+    }
   }
   .cpe-interface-drawer dd {
     @apply [overflow-wrap:anywhere];
@@ -1183,6 +1197,21 @@ body:has(.cpe-dashboard) .content-card {
 .cpe-dashboard {
   .cpe-bottom-grid :is(.cpe-client, .cpe-interface, .cpe-sms-row > button) {
     @apply h-[calc(4rem+2px)] min-h-[calc(4rem+2px)] shrink-0 py-2;
+  }
+  .cpe-bottom-grid .cpe-client {
+    @apply h-auto;
+  }
+  .cpe-bottom-grid .cpe-client > div:nth-child(2) {
+    @apply gap-y-0.5;
+    > small {
+      @apply leading-tight;
+    }
+    .cpe-client-name {
+      @apply leading-tight;
+      > small {
+        @apply leading-tight;
+      }
+    }
   }
   .cpe-client > div:nth-child(2) {
     @apply grid min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2;

@@ -686,33 +686,36 @@ function smsPreview() {
     id: "cpe-sms-dialog-title",
     style: "margin:0;line-height:28px",
   });
+
   var numberLabel = E("p", { class: "cpe-muted" });
   var editNote = E(
     "button",
     {
       type: "button",
-      class: "topbar-icon-btn",
-      style:
-        "display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:28px;height:28px;min-height:0;margin:0;padding:0;line-height:1",
+      class: "cpe-sms-note-toggle",
       title: "编辑备注",
-      "aria-label": "编辑号码备注",
+      "aria-expanded": "false",
       click: function () {
         if (!activeSender) return;
+        if (!noteEditor.hidden) {
+          closeNoteEditor();
+          return;
+        }
+        noteStatus.textContent = "";
         noteInput.value = contactNotes[activeSender] || "";
         noteEditor.hidden = false;
-        editNote.hidden = true;
-        editNote.style.display = "none";
+        editNote.setAttribute("aria-expanded", "true");
         noteInput.focus();
       },
     },
-    icon("edit"),
+    "备注",
   );
   var noteInput = E("input", {
     type: "text",
     maxlength: "80",
     placeholder: "输入备注，留空可删除",
     "aria-label": "号码备注",
-    class: "cpe-sms-note-input",
+    class: "cbi-input-text cpe-sms-note-input",
   });
   var noteStatus = E("span", { class: "cpe-muted", "aria-live": "polite" });
   var noteSave = E(
@@ -725,6 +728,13 @@ function smsPreview() {
     {
       hidden: "",
       class: "cpe-sms-note-editor",
+      keydown: function (event) {
+        if (event.key !== "Escape" || event.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (noteSave.disabled) return;
+        closeNoteEditor();
+      },
       submit: function (event) {
         event.preventDefault();
         var contact = activeSender,
@@ -736,17 +746,17 @@ function smsPreview() {
               throw new Error((result && result.error) || "保存失败");
             if (note) contactNotes[contact] = note;
             else delete contactNotes[contact];
-            if (activeSender === contact) {
-              noteEditor.hidden = true;
-              editNote.hidden = false;
-              editNote.style.display = "inline-flex";
+            if (dialog.open && activeSender === contact) {
+              noteSave.disabled = false;
+              closeNoteEditor();
               updateTitle();
             }
             noteStatus.textContent = "";
             render();
           })
           .catch(function (error) {
-            noteStatus.textContent = error.message || "保存失败";
+            if (dialog.open && activeSender === contact)
+              noteStatus.textContent = error.message || "保存失败";
           })
           .finally(function () {
             noteSave.disabled = false;
@@ -762,9 +772,8 @@ function smsPreview() {
           type: "button",
           class: "cbi-button",
           click: function () {
-            noteEditor.hidden = true;
-            editNote.hidden = false;
-            editNote.style.display = "inline-flex";
+            if (noteSave.disabled) return;
+            closeNoteEditor();
           },
         },
         "取消",
@@ -772,11 +781,19 @@ function smsPreview() {
       noteStatus,
     ],
   );
+  function closeNoteEditor() {
+    if (noteSave.disabled && !noteEditor.hidden) return;
+    noteEditor.hidden = true;
+    editNote.setAttribute("aria-expanded", "false");
+    editNote.focus();
+  }
   function updateTitle() {
-    title.textContent = contactNotes[activeSender] || activeSender;
-    numberLabel.textContent = contactNotes[activeSender]
-      ? activeSender
-      : "短信会话";
+    const note = contactNotes[activeSender];
+    title.hidden = false;
+    title.textContent = note || "";
+    numberLabel.textContent = note ? "" : "短信会话";
+    editNote.textContent = activeSender;
+    (note ? numberLabel : title).appendChild(editNote);
   }
   var thread = E("div", { class: "cpe-sms-thread" });
   var recipientInput = E("input", {
@@ -828,25 +845,7 @@ function smsPreview() {
     },
     [
       E("header", {}, [
-        E("div", { class: "cpe-sms-dialog-heading" }, [
-          E(
-            "div",
-            {
-              class: "cpe-sms-title-row",
-            },
-            [
-              title,
-              E(
-                "span",
-                {
-                  class: "cpe-sms-note-anchor",
-                },
-                [editNote, noteEditor],
-              ),
-            ],
-          ),
-          numberLabel,
-        ]),
+        E("div", { class: "cpe-sms-dialog-heading" }, [title, numberLabel]),
         E(
           "button",
           {
@@ -861,6 +860,7 @@ function smsPreview() {
           icon("close"),
         ),
       ]),
+      noteEditor,
       thread,
       replyForm,
     ],
@@ -931,9 +931,9 @@ function smsPreview() {
         activeSender = null;
         title.textContent = "发送短信";
         numberLabel.textContent = "";
+        title.hidden = false;
         noteEditor.hidden = true;
         editNote.hidden = true;
-        editNote.style.display = "none";
         recipientInput.value = "";
         replyInput.value = "";
         replyStatus.textContent = "";
@@ -1223,7 +1223,7 @@ function smsPreview() {
     updateTitle();
     noteEditor.hidden = true;
     editNote.hidden = false;
-    editNote.style.display = "inline-flex";
+    editNote.setAttribute("aria-expanded", "false");
     noteStatus.textContent = "";
     replyInput.value = "";
     replyStatus.textContent = "";
@@ -1731,6 +1731,7 @@ function icon(name) {
     external: [
       "M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",
     ],
+    check: ["M5 12l4 4L19 6"],
     close: ["M7 7l10 10", "M17 7 7 17"],
     edit: ["M16 3a2.12 2.12 0 0 1 3 3L8 17l-4 1 1-4Z", "m14 5 3 3"],
     send: ["M21 3 3 9l7.6 3.4L17 7l-5.4 6.4L15 21l6-18Z"],
@@ -2049,85 +2050,108 @@ function clientNoteKey(device) {
   return "shadcn.clientNote." + device.macaddr.toLowerCase();
 }
 
-function clientDisplayName(device) {
+function readClientNote(device) {
   try {
-    const note = localStorage.getItem(clientNoteKey(device));
-    if (note) return note;
-  } catch {}
-  return device.hostname || "未命名设备";
+    return localStorage.getItem(clientNoteKey(device)) || "";
+  } catch {
+    return "";
+  }
 }
 
-function createClientDrawer(connectionDialog) {
-  var { dialog, title, body, section } = createDetailDrawer("cpe-client-title");
+function renderClientName(node, device, note) {
+  node.textContent = note || device.hostname || "未命名设备";
+  node.title = node.textContent;
+  if (note && device.hostname && note !== device.hostname)
+    node.append(E("small", { class: "cpe-muted" }, device.hostname));
+}
+
+function clientNoteField(device, nameNode) {
+  let note = readClientNote(device);
+  const field = E("div", { class: "cpe-client-note" });
   const input = E("input", {
     type: "text",
-    class: "cbi-input-text",
     maxlength: 48,
-    placeholder: "输入备注，留空可清除",
+    autocomplete: "off",
+    placeholder: "输入备注，留空清除",
     "aria-label": "设备备注",
   });
-  const feedback = E("small", { class: "cpe-muted", role: "status" });
-  const edit = E(
-    "button",
-    {
-      type: "button",
-      class: "topbar-icon-btn",
-      title: "编辑设备备注",
-      "aria-label": "编辑设备备注",
-      "aria-expanded": "false",
-      click: function () {
-        input.value = note;
-        showEditor(true);
-        input.select();
-      },
+  const error = E("small", { role: "alert", class: "cpe-muted" });
+  const edit = E("button", {
+    type: "button",
+    class: "cpe-note-edit",
+    "aria-label": "编辑设备备注",
+    click: function () {
+      input.value = note;
+      field.replaceChildren(editor);
+      input.focus();
+      input.select();
     },
-    icon("edit"),
-  );
-  let note = "";
-  let saveNote;
-  const editor = E("form", { class: "cpe-client-note-editor", hidden: true }, [
+  });
+  function display() {
+    error.textContent = "";
+    edit.replaceChildren(
+      E("span", { class: note ? "" : "cpe-muted" }, note || "添加备注"),
+      icon("edit"),
+    );
+    field.replaceChildren(edit);
+  }
+  function cancel() {
+    display();
+    edit.focus();
+  }
+  const editor = E("form", { class: "cpe-note-form" }, [
     input,
     E(
       "button",
-      { type: "submit", class: "cbi-button cbi-button-action" },
-      "保存",
+      {
+        type: "submit",
+        class: "topbar-icon-btn",
+        title: "保存备注",
+        "aria-label": "保存备注",
+      },
+      icon("check"),
     ),
     E(
       "button",
       {
         type: "button",
-        class: "cbi-button",
-        click: function () {
-          showEditor(false);
-          edit.focus();
-        },
+        class: "topbar-icon-btn",
+        title: "取消编辑",
+        "aria-label": "取消编辑",
+        click: cancel,
       },
-      "取消",
+      icon("close"),
     ),
-    feedback,
+    error,
   ]);
-  function showEditor(show) {
-    editor.hidden = !show;
-    edit.setAttribute("aria-expanded", String(show));
-    feedback.textContent = "";
-  }
+  editor.addEventListener("keydown", function (event) {
+    if (event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    cancel();
+  });
   editor.addEventListener("submit", function (event) {
     event.preventDefault();
+    const value = input.value.trim();
+    const key = clientNoteKey(device);
     try {
-      saveNote(input.value.trim());
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
     } catch {
-      feedback.textContent = "备注保存失败，请重试。";
+      error.textContent = "无法在当前浏览器保存备注";
       return;
     }
-    showEditor(false);
+    note = value;
+    renderClientName(nameNode, device, note);
+    display();
     edit.focus();
   });
-  const headerContent = E("div", { class: "cpe-client-note-heading" });
-  title.before(headerContent);
-  headerContent.append(
-    E("div", { class: "cpe-client-note-title" }, [title, edit]),
-    editor,
-  );
+  display();
+  return field;
+}
+
+function createClientDrawer(connectionDialog) {
+  var { dialog, title, body, section } = createDetailDrawer("cpe-client-title");
   var request = 0;
   return {
     dialog: dialog,
@@ -2148,26 +2172,14 @@ function createClientDrawer(connectionDialog) {
             })
           : "—";
       }
-      const key = clientNoteKey(device);
-      note = "";
-      try {
-        note = localStorage.getItem(key) || "";
-      } catch {}
-      title.textContent = clientDisplayName(device);
-      showEditor(false);
-      saveNote = function (value) {
-        if (value) localStorage.setItem(key, value);
-        else localStorage.removeItem(key);
-        note = value;
-        title.textContent = nameNode.textContent = clientDisplayName(device);
-      };
+      title.textContent = device.hostname || "未命名设备";
       var ipv4 = E("div", {}, addresses(false)),
         ipv6 = E("div", {}, addresses(true));
       var count = E("span", {}, "正在读取…");
       var currentConnections = section("当前连接", [["来源连接数", count]]);
       body.replaceChildren(
         section("设备信息", [
-          ["主机名", device.hostname],
+          ["设备备注", clientNoteField(device, nameNode)],
           ["IPv4 地址", ipv4],
           ["IPv6 地址", ipv6],
           ["MAC 地址", device.macaddr],
@@ -2393,7 +2405,7 @@ function ensureCpeCss() {
     "/cpe.css?v=" +
     encodeURIComponent(
       ((document.body && document.body.dataset.assetVersion) || "2026111605") +
-        "-hero-layout-1-cellular-drawer-1-sms-note-layout-2-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2-sms-swipe-3-list-focus-2-interface-mobile-1-client-detail-1-wide-drawers-5-cellular-labels-1",
+        "-hero-layout-1-cellular-drawer-1-sms-note-layout-5-local-hover-1-traffic-ranges-2-card-headings-4-summary-5-chart-grid-1-sms-font-1-compact-row-1-connections-font-2-stat-label-1-cellular-type-1-hero-type-2-cellular-detail-size-1-interface-drawer-2-nat-quota-2-summary-compact-2-heading-1-switch-sync-2-sms-swipe-3-list-focus-2-interface-mobile-1-client-detail-1-wide-drawers-5-cellular-labels-1",
     );
   var existing = document.querySelector('link[data-cpe-css="1"]');
   if (existing && existing.sheet && existing.getAttribute("href") === href)
@@ -4321,7 +4333,8 @@ return view.extend({
           { class: "cpe-list" },
           connectedDevices && connectedDevices.length
             ? connectedDevices.map(function (x) {
-                const nameNode = E("strong", {}, clientDisplayName(x));
+                const nameNode = E("strong", { class: "cpe-client-name" });
+                renderClientName(nameNode, x, readClientNote(x));
                 var accessType = wireless.connectionType(x.macaddr, wifiItems);
                 return E(
                   "button",
