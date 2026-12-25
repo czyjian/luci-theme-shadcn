@@ -3258,6 +3258,15 @@ return view.extend({
             }
           }
           var frameTime = Date.now();
+          // A higher ceiling would otherwise pull the updated curve down from
+          // above the plot, especially after a background history refresh.
+          if (
+            lastTargetMax != null &&
+            targetMax > lastTargetMax &&
+            (!rangeTransition || !rangeTransition.reveal)
+          )
+            rangeTransition = { start: frameTime, reveal: true };
+
           // Peaks leaving the visible window should not keep the remaining curve flattened.
           if (
             lastTargetMax != null &&
