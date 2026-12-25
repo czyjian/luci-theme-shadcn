@@ -65,7 +65,7 @@
   @apply bg-terminal-bg text-terminal-fg border-border mb-5 w-full overflow-x-auto rounded-lg border px-2 py-4 font-mono text-xs leading-[1.7];
   /* Focusable (tabIndex in the companion JS) so select-all stays inside the
      log; only keyboard focus changes the background — a click into the log must not. */
-  @apply outline-none focus-visible:bg-terminal-bg/90;
+  @apply focus-visible:bg-terminal-bg-a90 outline-none;
 
   & .log-row {
     /* Inline flow + real spaces (not flex/grid) so selection copies clean
