@@ -127,9 +127,9 @@ preflight() {
  blocked=''
  while IFS= read -r action; do
   case "$action" in upgrade:*) p=${action#upgrade:}; awk -F '\t' -v p="$p" '$1==p{ok=1}END{exit !ok}' "$base/plan.tsv" && continue;; esac
-  blocked="$blocked $action"
+  blocked="${blocked:+$blocked、}${action#upgrade:}"
  done <"$base/actions"
- [ -z "$blocked" ] || fail "更新需要新增、移除或改动清单外组件，已停止：$blocked"
+ [ -z "$blocked" ] || fail "更新需要新增、移除或改动清单外组件：${blocked}，已停止更新。"
  if [ "$result" -ne 0 ]; then
   if grep -Eq '^  (libubox|libubus|libblobmsg-json)[0-9]+' "$base/preflight.log"; then
    fail '发布包的系统库 ABI 与当前固件不匹配，更新已停止；不会自动升级系统库'
